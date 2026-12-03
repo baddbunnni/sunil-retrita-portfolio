@@ -188,6 +188,53 @@ export const projects: Project[] = [
     externalLabel: "Open the live dashboard (may take 30 seconds to start)"
   },
   {
+    slug: "jarvis-ai-glasses-assistant",
+    title: "Jarvis — an AI Assistant for Ray-Ban Meta Glasses",
+    category: "AI · Wearables · Prototype",
+    summary: "A voice assistant for Ray-Ban Meta glasses, built on Meta’s official toolkit, Gemini and read-only Google data. I took it to a working prototype, benchmarked it against off-the-shelf apps, then made a deliberate call to stop.",
+    detail: "I wanted a “Jarvis” for my Ray-Ban Meta (Gen 1) glasses: something I could simply talk to, which knew my day and could tell me when an important email arrived, without the awkward “Hey Meta” and without being limited to what Meta AI offers. The project had firm ground rules from the start: use only Meta’s official Wearables Device Access Toolkit (no firmware hacking or reverse engineering), give the AI read-only access to Gmail and Calendar, never put API keys or Google tokens on the phone, and put clear limits on spending. I built it in three stages, tested each on the real glasses, and reviewed the architecture against two open-source projects. I then decided to stop, because the free Gemini app could already deliver most of the value with none of the ongoing cost.",
+    status: "Prototype · Development stopped",
+    stack: ["SwiftUI", "Swift 6 concurrency", "AVFoundation", "Meta Wearables Device Access Toolkit", "Bluetooth audio (HFP)", "Gemini API", "Gemini Live (WebSockets)", "Next.js", "TypeScript", "Google OAuth 2.0", "Gmail & Calendar APIs", "AES-256-GCM", "Vitest", "Swift Testing", "Architecture review"],
+    art: "bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950",
+    image: "/jarvis-dashboard.jpg",
+    imageAlt: "Recreated Jarvis dashboard showing today’s calendar, important emails, AI usage and cost, and connection status",
+    attribution: "Designed, tested and evaluated by Sunil Retrita, with AI-assisted development (Claude Code). The project has been shut down, so the screens below are recreations of the original interface using fictional data.",
+    highlights: [
+      "Built on Meta’s official Wearables SDK, with no firmware modification or reverse engineering",
+      "Voice loop verified on real Ray-Ban Meta glasses through an iPhone",
+      "Read-only Gmail and Calendar access with encrypted tokens and typed, predefined AI tools",
+      "Real-time Gemini Live conversation with interruption, using single-use tokens so the API key never leaves the server",
+      "Cost controls: daily spending cap, conversation minute limits and automatic hang-up on silence",
+      "Over 150 automated tests across the backend and the Swift core",
+      "Benchmarked against open-source and off-the-shelf alternatives; stopped on evidence and shut down securely"
+    ],
+    gallery: {
+      title: "Screenshots",
+      variant: "browser",
+      images: [
+        { src: "/jarvis-iphone-app.jpg", alt: "Recreated Jarvis iPhone app showing the glasses connected, a Gemini Live conversation in progress with a minutes limit, and a live transcript", caption: "iPhone app: glasses connection, live conversation and transcript (recreated interface)", width: 2880, height: 1440 },
+        { src: "/jarvis-dashboard.jpg", alt: "Recreated Jarvis dashboard with today’s calendar, important emails filtered by rules, AI usage against a daily limit and service status", caption: "Private dashboard: calendar, important emails, AI cost and status (recreated interface)", width: 2880, height: 1440 },
+        { src: "/jarvis-architecture.jpg", alt: "Architecture diagram: Ray-Ban Meta glasses connect to the iPhone app over Bluetooth, the app streams audio to Gemini Live with an ephemeral token, and a Next.js backend holds the keys and reads Google Calendar and Gmail with read-only scopes", caption: "Architecture: real-time voice on the phone; secrets, tools and Google data on the server", width: 2880, height: 1380 }
+      ]
+    },
+    sections: [
+      { title: "The challenge", body: "Smart glasses look like an obvious home for an AI assistant, but this hardware has hard limits. There is no display, so everything must be spoken and kept short. The glasses’ mic and speakers reach the iPhone over Bluetooth hands-free (HFP) at phone-call quality: 16 kHz mono. Meta’s toolkit is in developer preview and gives no direct access to the glasses’ audio. iOS restricts background listening, and free developer builds expire every seven days. And email and calendar access has to be secure and least-privilege." },
+      { title: "Stage 1: iPhone app and glasses connection", body: "A SwiftUI app (Swift 6, strict concurrency) using the Meta Wearables SDK for registration through the Meta AI app, device sessions and glasses touchpad triggers. The voice loop was: tap, “Yes?”, speech recognition through the glasses mic, then a reply spoken through the glasses speakers. The state machines, voice pipeline and error handling live in a platform-independent core package covered by unit tests. Verified on real glasses, which meant real-hardware debugging: one iOS audio mode gave silent mic buffers on the glasses and another silenced speech output, each diagnosed from audio-route logs." },
+      { title: "Stage 2: AI backend and Google integration", body: "A Next.js and TypeScript backend keeps the Gemini API key server-side and runs an intent router, typed tools, Gemini and a short spoken reply. The model can only call eight predefined, read-only tools (today’s calendar, next event, search Gmail, important emails and more), never arbitrary web requests. Deterministic rules pick candidate important emails before any AI sees them, so the whole inbox never goes to the model. Security includes read-only Google OAuth scopes, refresh tokens encrypted at rest with AES-256-GCM, rate limiting, and no tokens or email bodies in logs. Cost control includes fast and smart model tiers, timeouts and bounded retries, per-request cost tracking and a daily spending cap, all shown on a private dashboard." },
+      { title: "Stage 3: rebuilding the voice around Gemini Live", body: "The Stage 1 loop worked but felt robotic, so I rebuilt the voice on Gemini Live, Google’s real-time speech-to-speech API. The backend mints single-use tokens with the persona, tools and voice locked, so the phone never holds the API key. A Swift WebSocket client streams the glasses mic as 16 kHz audio in 100 ms chunks and plays Gemini’s 24 kHz voice back, with barge-in so you can interrupt it. Tool calls go through the backend, so Google data stays server-side. Cost guards include a daily minutes cap, a hard per-session limit enforced by token expiry and an automatic hang-up on silence. This stage was installed and covered by 56 backend and 96 Swift tests, but not field-tested." },
+      { title: "Diagnosing the original voice loop", body: "The first version kept missing words and felt slow, and working out why mattered more than any feature. Every turn switched iOS audio modes, which renegotiated the Bluetooth link and lost anything said during the gap. Apple’s speech recogniser is built for dictation, so it finalises after short pauses. Nothing streamed: the full answer was generated and converted to speech before anything played. And iOS text-to-speech over a phone-call link sounds robotic. Gemini Live addresses the last three by design, and the first becomes a single audio-mode choice per conversation." },
+      { title: "Benchmarking and the decision to stop", body: "Before investing further, I compared the project with two open-source glasses assistants (one iOS, one Android) and with an off-the-shelf option: the Gemini app’s own Live mode already works through the glasses as an ordinary Bluetooth headset. The remaining work was substantial: tuning audio on the Bluetooth link, hosting the backend, a paid Apple developer account to avoid weekly reinstalls and enable push alerts, and working within iOS background limits. Running costs would be about 2–3 US cents per conversation minute, while the off-the-shelf route already gave most of the experience for free. I stopped, wrote up a recommended architecture in case I return to it, and shut everything down cleanly: API keys deleted, Google access revoked and the cloud project removed." },
+      { title: "What I learned", body: "Prototype the riskiest part first, on real hardware: the hardest problem was audio over the glasses’ Bluetooth link, not the AI. Benchmark against what already exists before building, which would have focused the project on its truly unique features, such as proactive important-email alerts. Set kill criteria up front, so the decision to stop is straightforward. Build security in from the start: server-side keys, ephemeral tokens, least-privilege scopes and typed tools shaped the whole architecture. And treat the AI as one component, because most of the engineering went into audio, platform limits, security and cost control." }
+    ],
+    metrics: [
+      { label: "Build", value: "Idea to installed prototype in 2 days" },
+      { label: "Automated tests", value: "150+ (backend and Swift)" },
+      { label: "Estimated running cost", value: "≈ 2–3 US cents per conversation minute" },
+      { label: "Outcome", value: "Stopped on evidence, shut down securely" }
+    ],
+    confirmation: []
+  },
+  {
     slug: "toke-taxi-app",
     title: "Toke — Taxi Booking Platform",
     category: "Product concept · Mobility",
