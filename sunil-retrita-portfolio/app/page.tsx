@@ -46,11 +46,12 @@ const focusAreas = [
   { title: "FinTech", text: "Data and models in support of financial decisions, starting with whether interest rates can forecast GBP/USD." }
 ];
 
+const mscModules = ["Computing for AI", "Machine Learning", "Generative AI for NLP", "Computer Vision", "Data Visualisation", "Impact of AI", "Individual Master’s Project"];
 const mbaModules = ["Strategy and Sustainability in the Global Economy", "Strategic Resourcing and Talent Management", "Financial Decision Making for Managers", "Strategic Marketing in the Digital Economy", "International Operations Management", "Innovation, Entrepreneurship and Delivering Change", "Research Methods"];
 const baModules = ["Business World", "Finance for Business", "Marketing Principles and Planning", "People Management in Organisations", "Enterprise Creation and Planning", "Entrepreneurial Leadership", "Logistics and Supply Chain Systems", "Responsible and Ethical Organisations", "Contemporary Issues in Organisations", "Human Resource Management & Development"];
 
 const entries: Entry[] = [
-  { when: "Sep 2026 – exp. 2027", kind: "Current study", title: "MSc Artificial Intelligence", org: "Birmingham City University", body: "AI, programming, data visualisation and machine learning, with a focus on applying AI to business and financial services." },
+  { when: "Sep 2026 – exp. 2027", kind: "Current study", title: "MSc Artificial Intelligence", org: "Birmingham City University", body: "AI, programming, data visualisation and machine learning, with a focus on applying AI to business and financial services. Alongside the course, I’m reading independently on risk management in FinTech and portfolio analysis.", modules: mscModules },
   { when: "Nov 2026 – present", kind: "Leadership", title: "President, BCU Postgraduate Society", org: "Birmingham City University", body: "Lead the society for postgraduate students across the university. Recruited its first committee and course presidents, and designed and built the society's website: volunteer roles, events and a curated board of graduate jobs, internships and funding in one place." },
   { when: "Jan 2025 – present", kind: "Current role", title: "Business Solutions Technician", org: "Business systems · Process improvement · Software development", body: "Support business operations through system and process improvements across cloud ERP workflows and internal tools. Rebuilt the company's iOS proof-of-delivery app in SwiftUI, adding QR-based shipment identification, recipient acknowledgement and delivery-record submission." },
   { when: "Sep 2022", kind: "Professional qualification", title: "CIMA Certificate in Business Accounting", org: "Chartered Institute of Management Accountants", body: "CIMA's foundation qualification in management accounting.", subjects: [{ code: "BA1", title: "Fundamentals of Business Economics" }, { code: "BA2", title: "Fundamentals of Management Accounting" }, { code: "BA3", title: "Fundamentals of Financial Accounting" }, { code: "BA4", title: "Fundamentals of Ethics, Corporate Governance and Business Law" }] },
@@ -70,7 +71,7 @@ const testimonials = [
 
 const toolkit = [
   { title: "Software development", items: ["SwiftUI", "iOS", "TypeScript", "Next.js", "Tailwind CSS"] },
-  { title: "Machine learning", items: ["Python", "scikit-learn", "Regression and tree models", "K-Means", "Baseline evaluation"] },
+  { title: "Machine learning", items: ["Python", "PyTorch", "scikit-learn", "Jupyter", "Google Colab", "Regression and tree models", "K-Means", "Baseline evaluation"] },
   { title: "Time-series analysis", items: ["Chronological splits", "Naive baselines", "Direction accuracy", "Distribution shift"] },
   { title: "Data & visualisation", items: ["pandas", "Streamlit", "Altair", "Matplotlib", "Linked dashboards"] },
   { title: "Data, backend & deployment", items: ["SQL", "Supabase", "APIs", "Git and GitHub", "Vercel", "Azure (learning)"] },
