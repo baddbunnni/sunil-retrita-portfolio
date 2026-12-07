@@ -1,38 +1,46 @@
 "use client";
+
 import Link from "next/link";
 import { useState } from "react";
-import { Menu, X, ArrowUpRight } from "lucide-react";
+import { Menu, X, ArrowUpRight, Search } from "lucide-react";
+import { CV_MAIL } from "@/components/command-palette";
 
 const links = [
-  { href: "/#about", label: "About" },
-  { href: "/projects", label: "Projects" },
-  { href: "/#focus", label: "Focus areas" },
-  { href: "/#experience", label: "Experience" },
+  { href: "/#holdings", label: "Holdings" },
+  { href: "/#track-record", label: "Track record" },
+  { href: "/#toolkit", label: "Toolkit" },
   { href: "/#contact", label: "Contact" }
 ];
 
-const requestCv = "mailto:sunilretrita@gmail.com?subject=CV%20Request&body=Hello%20Sunil%2C%0A%0AI%20would%20like%20to%20request%20a%20copy%20of%20your%20CV.%0A%0AKind%20regards%2C";
+const openPalette = () => window.dispatchEvent(new Event("open-palette"));
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-50 border-b border-white/[.07] bg-[#07090f]/85 backdrop-blur-xl">
-      <div className="container flex h-[72px] items-center justify-between">
-        <Link href="/" className="text-sm font-bold tracking-[.13em] text-white">
-          SUNIL <span className="text-[#8b9eff]">RETRITA</span>
+    <header className="nav">
+      <div className="container nav-in">
+        <Link href="/" className="nav-brand" aria-label="Sunil Mangtani Retrita, home">
+          <span className="nav-sym mono">SMR</span>
+          <span className="nav-name">Sunil Mangtani Retrita</span>
         </Link>
-        <nav className="hidden items-center gap-7 md:flex">
+        <nav className="nav-links" aria-label="Main">
           {links.map((link) => <Link key={link.href} className="nav-link" href={link.href}>{link.label}</Link>)}
-          <a className="btn-secondary !px-3 !py-2 text-xs" href={requestCv}>Request CV <ArrowUpRight size={14} /></a>
         </nav>
-        <button aria-label={open ? "Close navigation" : "Open navigation"} onClick={() => setOpen(!open)} className="rounded-lg border border-white/10 p-2 md:hidden">
+        <button type="button" className="nav-k" onClick={openPalette} aria-label="Search and jump to (Command K)">
+          <Search size={15} /><span>Jump to</span><kbd className="mono">⌘K</kbd>
+        </button>
+        <a className="btn-primary nav-cv" href={CV_MAIL}>Request CV <ArrowUpRight size={15} /></a>
+        <button aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} onClick={() => setOpen(!open)} className="nav-burger">
           {open ? <X size={19} /> : <Menu size={19} />}
         </button>
       </div>
-      {open && <nav className="container flex flex-col gap-4 border-t border-white/10 py-5 md:hidden">
-        {links.map((link) => <Link key={link.href} onClick={() => setOpen(false)} className="nav-link py-1" href={link.href}>{link.label}</Link>)}
-        <a className="btn-secondary w-fit" href={requestCv}>Request CV <ArrowUpRight size={14} /></a>
-      </nav>}
+      {open && (
+        <nav className="container nav-mobile" aria-label="Mobile">
+          {links.map((link) => <Link key={link.href} onClick={() => setOpen(false)} className="nav-link" href={link.href}>{link.label}</Link>)}
+          <button type="button" className="btn-secondary" onClick={() => { setOpen(false); openPalette(); }}><Search size={15} /> Jump to anything</button>
+          <a className="btn-primary" href={CV_MAIL}>Request CV <ArrowUpRight size={15} /></a>
+        </nav>
+      )}
     </header>
   );
 }
