@@ -1,39 +1,46 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
+import { CommandPalette } from "@/components/command-palette";
 import { introPrePaintScript } from "@/lib/intro";
 
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+const description = "Business Solutions Technician and MSc Artificial Intelligence student building software, data and AI tools for real business problems.";
 
 export const metadata: Metadata = {
   title: {
     default: "Sunil Mangtani Retrita | Applied AI, Data, Finance & FinTech",
     template: "%s | Sunil Mangtani Retrita"
   },
-  description:
-    "Personal portfolio of Sunil Mangtani Retrita — business solutions, software development, AI, data, finance and FinTech.",
+  description,
   metadataBase: new URL("https://sunilretrita.co.uk"),
   icons: { icon: "/icon.svg", shortcut: "/icon.svg" },
   openGraph: {
     title: "Sunil Mangtani Retrita",
-    description: "Building intelligent solutions for real-world problems.",
+    description,
     type: "website",
-    url: "https://sunilretrita.co.uk"
-  }
+    url: "https://sunilretrita.co.uk",
+    siteName: "Sunil Mangtani Retrita"
+  },
+  twitter: { card: "summary_large_image", title: "Sunil Mangtani Retrita", description }
 };
+
+export const viewport: Viewport = { themeColor: "#07090f" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en-GB" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: introPrePaintScript }} />
       </head>
       <body>
+        <a href="#main" className="skip-link">Skip to content</a>
         <Navbar />
-        <main>{children}</main>
+        <main id="main">{children}</main>
         <Footer />
+        <CommandPalette />
       </body>
     </html>
   );
