@@ -10,7 +10,7 @@ import { Tilt } from "@/components/tilt";
 import { TrackRecord, type Entry } from "@/components/track-record";
 import { ZoomableImage } from "@/components/zoomable-image";
 import { CopyEmail } from "@/components/copy-email";
-import { BcuViz, ChurnViz, GbpViz, JarvisViz, PodViz, PodiumViz, TokeViz } from "@/components/holding-viz";
+import { BcuViz, CareViz, ChurnViz, GbpViz, JarvisViz, PodViz, PodiumViz, TokeViz } from "@/components/holding-viz";
 import { projects } from "@/lib/projects";
 import { milestones } from "@/lib/milestones";
 
@@ -25,6 +25,7 @@ const ticks: Tick[] = [
   { sym: "TOKE", text: "Licensed-taxi booking for Las Palmas · in development", tone: "flat" },
   { sym: "BCUPG", text: "Postgraduate Society website live", tone: "up" },
   { sym: "FBITE", text: "Third place, FutureBite Hackathon", tone: "up" },
+  { sym: "CARE", text: "Care Home Monitor: live IoT dashboard built in a day", tone: "up" },
   { sym: "CIMA", text: "Certificate in Business Accounting", tone: "up" },
   { sym: "MSC.AI", text: "MSc Artificial Intelligence, expected 2027", tone: "up" }
 ];
@@ -36,8 +37,9 @@ const holdings: Holding[] = [
   { slug: "subscription-churn-dashboard", span: "h-third", pill: ["live", "Live dashboard"], metric: "243,787 customers · 22.1 pp gap", viz: <ChurnViz /> },
   { slug: "jarvis-ai-glasses-assistant", span: "h-third", pill: ["closed", "Stopped on evidence"], metric: "150+ automated tests", viz: <JarvisViz /> },
   { slug: "toke-taxi-app", span: "h-third", pill: ["concept", "In development"], metric: "Las Palmas de Gran Canaria", viz: <TokeViz /> },
-  { slug: "bcu-postgraduate-society-website", span: "h-half", pill: ["live", "Live"], metric: "Built as society president", viz: <BcuViz /> },
-  { slug: "futurebite-hackathon", span: "h-half", pill: ["prize", "Third place"], metric: "Team 9 · Career Navigator", viz: <PodiumViz /> }
+  { slug: "bcu-postgraduate-society-website", span: "h-third", pill: ["live", "Live"], metric: "Built as society president", viz: <BcuViz /> },
+  { slug: "futurebite-hackathon", span: "h-third", pill: ["prize", "Third place"], metric: "Team 9 · Career Navigator", viz: <PodiumViz /> },
+  { slug: "care-home-monitor", span: "h-third", pill: ["live", "Built in a day"], metric: "Live IoT feed · green, amber, red", viz: <CareViz /> }
 ];
 
 const focusAreas = [
@@ -137,7 +139,7 @@ export default function Home() {
       <section id="holdings" className="section holdings-sec">
         <div className="container">
           <div className="sec-head">
-            <div><p className="section-label">Holdings</p><h2 className="section-title">Seven positions, <span className="gradient-text">each one live.</span></h2></div>
+            <div><p className="section-label">Holdings</p><h2 className="section-title">Eight positions, <span className="gradient-text">each one live.</span></h2></div>
             <p className="section-copy">Every card runs something real: the actual GBP/USD test data, the churn rates from the dashboard, the scan-and-sign flow of the delivery app. Statuses are honest, including the one I closed.</p>
           </div>
           <div className="holdings">

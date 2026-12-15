@@ -282,6 +282,22 @@ img { max-width: 100%; }
 .step.me span.serif { color: #ffffff; }
 .team { margin-bottom: 8px; font-size: 13px; color: var(--accent); }
 
+/* Viz: care home floor map */
+.care { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px 20px; }
+.care svg { width: 100%; height: 100%; }
+.care-floor { fill: rgba(203,213,225,.04); stroke: var(--line-strong); stroke-width: 2; }
+.care-room { fill: none; stroke: var(--line-strong); stroke-width: 2; }
+.care-wall { stroke: var(--line-strong); stroke-width: 2; }
+.care-door { stroke: #0b1020; stroke-width: 5; }
+.care-label { fill: var(--muted); font: 500 15px var(--mono); }
+.care-name { fill: #e2e8f0; font: 600 17px var(--mono); }
+.care-dot.green circle { fill: var(--up); }
+.care-dot.amber circle { fill: #f2c14e; }
+.care-dot.red circle { fill: var(--down); }
+.care-dot .care-ping { fill: none !important; stroke: var(--down); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: care-ping 1.8s ease-out infinite; }
+@keyframes care-ping { from { transform: scale(1); opacity: .9; } to { transform: scale(2.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .care-dot .care-ping { animation: none; opacity: 0; } }
+
 /* Track record rail */
 .tr-grid { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); gap: 24px 64px; }
 .tr-head { position: sticky; top: 100px; align-self: start; }
