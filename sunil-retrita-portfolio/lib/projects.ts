@@ -1,4 +1,4 @@
-export type GalleryImage = { src: string; alt: string; caption: string; width: number; height: number };
+export type GalleryImage = { src: string; alt: string; caption: string; width: number; height: number; span?: 2 | 3; backdrop?: string };
 
 export type Project = {
   slug: string;
@@ -250,6 +250,53 @@ export const projects: Project[] = [
     confirmation: ["Confirm which product flows are implemented versus planned", "Confirm any technologies you want to disclose publicly"],
     externalUrl: "https://tokelaspalmas.com/es",
     externalLabel: "Visit Toke website"
+  },
+  {
+    slug: "care-home-monitor",
+    title: "Care Home Monitor — BCU Coding Hackathon",
+    category: "Hackathon · IoT · Health and care",
+    summary: "A live monitoring website for a small care home, built in a day at Birmingham City University’s coding hackathon. It reads a live feed of resident wearables and room sensors and shows each resident as green, amber or red, with the reason in plain words.",
+    detail: "The challenge described a small care home where staff check on three residents hourly during the day, with no scheduled checks overnight. Each resident wears a device that reports their location and possible falls, and sensors in each room report the door, bed, kettle and pillbox. Our team built a web-based monitor connected to the competition’s live device feed: every message is stored as it arrives, a set of tested rules works out each resident’s status from the stored messages, and the dashboard refreshes itself every few seconds. Staff sign in, see who needs attention first, follow residents on a live floor map, track medication against each resident’s schedule and press “I’m on it” to take ownership of an alert. The thresholds were team decisions where the brief left them open, and each one is recorded with its reason.",
+    status: "Hackathon project · Built in one day",
+    stack: ["Next.js", "React", "TypeScript", "Supabase (Postgres)", "Netlify", "Vitest", "driver.js", "Claude Code"],
+    art: "bg-gradient-to-br from-emerald-950 via-slate-900 to-blue-950",
+    image: "/care-home-dashboard.jpg",
+    imageAlt: "Care Home Monitor dashboard showing residents with green, amber and red status and a live floor map",
+    attribution: "Team project at the BCU Coding Hackathon, December 2026. The residents are fictional and come from the competition brief; the screenshots are from the live site.",
+    highlights: [
+      "Connected to a live IoT feed: resident wearables report position and falls, and room sensors report the door, bed, kettle and pillbox",
+      "Each resident shown as green, amber or red with a plain-English reason, sorted so the most urgent appears first",
+      "Live top-down floor map of the rooms, corridor and lounge, with resident positions and room device states",
+      "Medication tracking against each resident’s schedule: the normal window is 15 minutes either side, and a dose more than an hour late turns red",
+      "Rules that follow each resident’s routine, such as being out of bed at night, staying in bed long after a usual nap or a kettle left heating",
+      "Falls and missed doses stay red until a staff member presses “I’m on it”, which records who is dealing with it",
+      "Staff sign-in with hashed passwords, an alert history and downloadable activity reports in CSV or JSON",
+      "Traffic-light rules written as pure functions and unit-tested against a fixed clock, including UK time and boundary cases"
+    ],
+    gallery: {
+      title: "Screenshots",
+      variant: "browser",
+      images: [
+        { src: "/care-home-dashboard.jpg", alt: "Dashboard with the live floor map on the left and a priority list of residents, most urgent first, on the right", caption: "Dashboard: live floor map beside a priority list, most urgent first", width: 2000, height: 688, span: 3 },
+        { src: "/care-home-map.jpg", alt: "Top-down floor map of rooms A, B and C, the corridor and the lounge, showing resident positions, an open door and a kettle that is heating", caption: "Live floor map with resident positions and room devices", width: 2000, height: 1181, span: 2 },
+        { src: "/care-home-resident.jpg", alt: "Resident card for Daniel Reed with missed and overdue medication, I’m on it buttons, today’s medication table and a task list", caption: "Resident card: reasons, “I’m on it”, medication and tasks", width: 1248, height: 1216, backdrop: "#eef1f6" },
+        { src: "/care-home-devices.jpg", alt: "Room device panels for rooms A, B and C showing door, bed, kettle and pillbox states, and the activity monitor with CSV and JSON downloads", caption: "Room devices and the activity monitor with report downloads", width: 2000, height: 662, span: 3 }
+      ]
+    },
+    sections: [
+      { title: "The challenge", body: "Three residents, each with their own routine: when they usually get up, rest and go to bed, and when their medication is due. The feed sends a snapshot of every device every five seconds, plus events such as a fall or a pillbox opening, with timestamps in UTC while the care home runs on UK time. The brief asked for green, amber and red indicators but left the exact thresholds open, so part of the work was deciding what should worry a carer, and how quickly." },
+      { title: "How it works", body: "An open ingest endpoint stores every device message in Supabase before doing anything else. The message format was not known when the feed went live, so storing first meant nothing was lost while it was learned, and the rules could change without migrating data. On each refresh the server reads recent messages, runs the rules and returns the view; the page polls every three seconds, which is simple and fast enough for a feed that updates every five." },
+      { title: "Key decisions", body: "Rules take the current time as an argument, so every threshold is tested with a fixed clock rather than waiting for real time to pass. A dose counts as taken by the first pillbox opening from 15 minutes before to 60 minutes after its scheduled time, and other openings are flagged as unexpected. If the feed started after a dose window had closed, the monitor says “no data” instead of reporting a false missed dose. Sensors that go silent for 30 seconds turn amber, because a quiet sensor should not look like a calm resident." }
+    ],
+    metrics: [
+      { label: "Residents monitored", value: "3, each with 4 room sensors and a wearable" },
+      { label: "Feed", value: "Device snapshot every 5 seconds" },
+      { label: "Screen refresh", value: "Every 3 seconds" },
+      { label: "Build time", value: "One day" }
+    ],
+    confirmation: [],
+    externalUrl: "https://github.com/demos2003/bcu-coding-hackathon",
+    externalLabel: "View the code on GitHub"
   },
   {
     slug: "futurebite-hackathon",

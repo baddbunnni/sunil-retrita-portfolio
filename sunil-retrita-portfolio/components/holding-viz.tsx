@@ -187,3 +187,39 @@ export function PodiumViz() {
     </div>
   );
 }
+
+/* ---------- Care Home Monitor: the floor map with each resident's traffic light ---------- */
+export function CareViz() {
+  // Floor coordinates from the hackathon brief: (0, 0) top-left to (600, 330) bottom-right.
+  const rooms = [{ id: "A", x: 0 }, { id: "B", x: 200 }, { id: "C", x: 400 }];
+  const residents = [
+    { name: "Alice", x: 120, y: 260, tone: "green" },
+    { name: "Daniel", x: 300, y: 58, tone: "amber" },
+    { name: "Priya", x: 470, y: 158, tone: "red" }
+  ];
+  return (
+    <div className="care" aria-label="Care home floor map with three residents shown as green, amber and red">
+      <svg viewBox="-10 -10 620 350" preserveAspectRatio="xMidYMid meet">
+        <rect x="0" y="0" width="600" height="330" rx="6" className="care-floor" />
+        {rooms.map((r) => (
+          <g key={r.id}>
+            <rect x={r.x} y="0" width="200" height="120" className="care-room" />
+            <text x={r.x + 12} y="26" className="care-label">Room {r.id}</text>
+            <line x1={r.x + 82} y1="120" x2={r.x + 118} y2="120" className="care-door" />
+          </g>
+        ))}
+        <text x="12" y="164" className="care-label">Corridor</text>
+        <line x1="0" y1="195" x2="600" y2="195" className="care-wall" />
+        <line x1="276" y1="195" x2="324" y2="195" className="care-door" />
+        <text x="12" y="318" className="care-label">Lounge</text>
+        {residents.map((r) => (
+          <g key={r.name} className={`care-dot ${r.tone}`}>
+            {r.tone === "red" && <circle cx={r.x} cy={r.y} r="14" className="care-ping" />}
+            <circle cx={r.x} cy={r.y} r="11" />
+            <text x={r.x + 18} y={r.y + 6} className="care-name">{r.name}</text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
