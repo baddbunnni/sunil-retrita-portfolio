@@ -262,7 +262,7 @@ export const projects: Project[] = [
     art: "bg-gradient-to-br from-emerald-950 via-slate-900 to-blue-950",
     image: "/care-home-dashboard.jpg",
     imageAlt: "Care Home Monitor dashboard showing residents with green, amber and red status and a live floor map",
-    attribution: "Team project at the BCU Coding Hackathon, December 2026. The screenshots were taken from the live site while the competition device feed was still running.",
+    attribution: "Team project at the BCU Coding Hackathon, December 2026. The residents are fictional and come from the competition brief; the screenshots are from the live site.",
     highlights: [
       "Connected to a live IoT feed: resident wearables report position and falls, and room sensors report the door, bed, kettle and pillbox",
       "Each resident shown as green, amber or red with a plain-English reason, sorted so the most urgent appears first",
@@ -276,7 +276,12 @@ export const projects: Project[] = [
     gallery: {
       title: "Screenshots",
       variant: "browser",
-      images: []
+      images: [
+        { src: "/care-home-dashboard.jpg", alt: "Dashboard with the live floor map on the left and a priority list of residents, most urgent first, on the right", caption: "Dashboard: live floor map beside a priority list, most urgent first", width: 2000, height: 675 },
+        { src: "/care-home-map.jpg", alt: "Top-down floor map of rooms A, B and C, the corridor and the lounge, showing resident positions, an open door and a kettle that is heating", caption: "Live floor map with resident positions and room devices", width: 2000, height: 1181 },
+        { src: "/care-home-resident.jpg", alt: "Resident card for Daniel Reed with missed and overdue medication, I’m on it buttons, today’s medication table and a task list", caption: "Resident card: reasons, “I’m on it”, today’s medication and tasks", width: 1248, height: 1216 },
+        { src: "/care-home-devices.jpg", alt: "Room device panels for rooms A, B and C showing door, bed, kettle and pillbox states, and the activity monitor with CSV and JSON downloads", caption: "Room devices and the activity monitor with report downloads", width: 2000, height: 662 }
+      ]
     },
     sections: [
       { title: "The challenge", body: "Three residents, each with their own routine: when they usually get up, rest and go to bed, and when their medication is due. The feed sends a snapshot of every device every five seconds, plus events such as a fall or a pillbox opening, with timestamps in UTC while the care home runs on UK time. The brief asked for green, amber and red indicators but left the exact thresholds open, so part of the work was deciding what should worry a carer, and how quickly." },
