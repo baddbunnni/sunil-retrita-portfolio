@@ -1,4 +1,4 @@
-export type GalleryImage = { src: string; alt: string; caption: string; width: number; height: number };
+export type GalleryImage = { src: string; alt: string; caption: string; width: number; height: number; span?: 2 | 3; backdrop?: string };
 
 export type Project = {
   slug: string;
@@ -277,10 +277,10 @@ export const projects: Project[] = [
       title: "Screenshots",
       variant: "browser",
       images: [
-        { src: "/care-home-dashboard.jpg", alt: "Dashboard with the live floor map on the left and a priority list of residents, most urgent first, on the right", caption: "Dashboard: live floor map beside a priority list, most urgent first", width: 2000, height: 675 },
-        { src: "/care-home-map.jpg", alt: "Top-down floor map of rooms A, B and C, the corridor and the lounge, showing resident positions, an open door and a kettle that is heating", caption: "Live floor map with resident positions and room devices", width: 2000, height: 1181 },
-        { src: "/care-home-resident.jpg", alt: "Resident card for Daniel Reed with missed and overdue medication, I’m on it buttons, today’s medication table and a task list", caption: "Resident card: reasons, “I’m on it”, today’s medication and tasks", width: 1248, height: 1216 },
-        { src: "/care-home-devices.jpg", alt: "Room device panels for rooms A, B and C showing door, bed, kettle and pillbox states, and the activity monitor with CSV and JSON downloads", caption: "Room devices and the activity monitor with report downloads", width: 2000, height: 662 }
+        { src: "/care-home-dashboard.jpg", alt: "Dashboard with the live floor map on the left and a priority list of residents, most urgent first, on the right", caption: "Dashboard: live floor map beside a priority list, most urgent first", width: 2000, height: 688, span: 3 },
+        { src: "/care-home-map.jpg", alt: "Top-down floor map of rooms A, B and C, the corridor and the lounge, showing resident positions, an open door and a kettle that is heating", caption: "Live floor map with resident positions and room devices", width: 2000, height: 1181, span: 2 },
+        { src: "/care-home-resident.jpg", alt: "Resident card for Daniel Reed with missed and overdue medication, I’m on it buttons, today’s medication table and a task list", caption: "Resident card: reasons, “I’m on it”, medication and tasks", width: 1248, height: 1216, backdrop: "#eef1f6" },
+        { src: "/care-home-devices.jpg", alt: "Room device panels for rooms A, B and C showing door, bed, kettle and pillbox states, and the activity monitor with CSV and JSON downloads", caption: "Room devices and the activity monitor with report downloads", width: 2000, height: 662, span: 3 }
       ]
     },
     sections: [
