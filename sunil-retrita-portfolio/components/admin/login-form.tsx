@@ -14,6 +14,8 @@ function explain(e: unknown): string {
   if (code === "invalid_credentials") return "Wrong email or password.";
   if (code === "email_not_confirmed") return "Your user isn't confirmed yet. In Supabase, open Authentication > Users, then confirm the user (or delete it and add it again with Auto Confirm User ticked).";
   if (code === "mfa_verification_failed" || code === "mfa_challenge_expired") return "That code didn't match. Wait for a fresh code and try again.";
+  if (code === "mfa_totp_enroll_not_enabled" || code === "mfa_totp_verify_not_enabled") return "Authenticator codes are switched off in Supabase. Turn on TOTP under Authentication > Multi-Factor, then try again.";
+  if (code === "mfa_factor_name_conflict" || code === "too_many_enrolled_mfa_factors") return "An old, unfinished authenticator set-up is in the way. In Supabase, open Authentication > Users, open your user and delete its MFA factors, then sign in again.";
   if (code === "over_request_rate_limit" || code === "over_email_send_rate_limit" || err?.status === 429) return "Too many attempts. Wait a few minutes and try again.";
   if (err?.name === "AuthRetryableFetchError" || err?.name === "TypeError" || err?.status === 0) return "Couldn't reach Supabase. Check that NEXT_PUBLIC_SUPABASE_URL is your project URL (https://<id>.supabase.co) and that Supabase isn't down.";
   if (/invalid api key|no api key/i.test(err?.message ?? "")) return "Supabase rejected the publishable key. Check NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel, then redeploy.";
@@ -70,7 +72,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
     for (const f of factors?.all ?? []) {
       if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
     }
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Authenticator app" });
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 16)}` });
     if (error || !data) throw error ?? new Error("enrol failed");
     setFactorId(data.id);
     setQr(data.totp.qr_code);
