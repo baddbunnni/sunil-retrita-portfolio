@@ -54,6 +54,7 @@ class DB:
         key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
         if not url or not key:
             sys.exit("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set (GitHub secrets).")
+        self.root = url
         self.base = f"{url}/rest/v1"
         self.h = {"apikey": key, "Content-Type": "application/json"}
         if key.startswith("eyJ"):  # legacy JWT-style service_role key
@@ -80,6 +81,19 @@ class DB:
 
     def update(self, table: str, query: str, values: dict) -> None:
         self._req("PATCH", f"{table}?{query}", json=values, headers={"Prefer": "return=minimal"})
+
+    def storage_list(self, bucket: str) -> list[dict]:
+        r = requests.post(f"{self.root}/storage/v1/object/list/{bucket}", headers=self.h, timeout=TIMEOUT,
+                          json={"prefix": "", "limit": 20, "sortBy": {"column": "updated_at", "order": "desc"}})
+        if r.status_code >= 400:
+            raise RuntimeError(f"Storage list failed: {r.status_code} {r.text[:200]}")
+        return [o for o in r.json() if o.get("id")]  # folders have no id
+
+    def storage_get(self, bucket: str, name: str) -> bytes:
+        r = requests.get(f"{self.root}/storage/v1/object/{bucket}/{name}", headers=self.h, timeout=60)
+        if r.status_code >= 400:
+            raise RuntimeError(f"Storage download failed: {r.status_code}")
+        return r.content
 
     def delete(self, table: str, query: str) -> None:
         self._req("DELETE", f"{table}?{query}", headers={"Prefer": "return=minimal"})
