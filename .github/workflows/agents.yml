@@ -1,0 +1,92 @@
+# Runs the dashboard agents on a schedule. Free: this repository is public, so
+# GitHub Actions minutes cost nothing. Times are UTC (UK time in winter, one hour
+# earlier than UK time in summer).
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   required
+#   NTFY_TOPIC                                optional, phone alerts via the free ntfy app
+#   ADZUNA_APP_ID, ADZUNA_APP_KEY             optional, more UK job listings
+name: Dashboard agents
+
+on:
+  schedule:
+    - cron: "30 6 * * *"     # job scout
+    - cron: "0 7 * * *"      # chief of staff
+    - cron: "15 */3 * * *"   # sneaker drops
+    - cron: "40 */4 * * *"   # AI news scout
+    - cron: "0 8 * * 1"      # AI trend scout
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: Which agent to run
+        type: choice
+        options: [all, sneakers, news, trends, jobs, chief_of_staff]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: agents-${{ github.event.schedule || inputs.agent }}
+      cancel-in-progress: false
+    steps:
+      - name: Pick the agents for this run
+        id: pick
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          CHOICE: ${{ inputs.agent }}
+        run: |
+          case "$SCHEDULE" in
+            "30 6 * * *") list="jobs" ;;
+            "0 7 * * *") list="chief_of_staff" ;;
+            "15 */3 * * *") list="sneakers" ;;
+            "40 */4 * * *") list="news" ;;
+            "0 8 * * 1") list="trends" ;;
+            *) if [ "$CHOICE" = "all" ]; then list="sneakers news trends jobs chief_of_staff"; else list="$CHOICE"; fi ;;
+          esac
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: agents
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: agents/requirements.txt
+      - run: pip install -r agents/requirements.txt
+      - name: Run agents
+        working-directory: agents
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          LIST: ${{ steps.pick.outputs.list }}
+        run: |
+          status=0
+          for a in $LIST; do
+            case "$a" in sneakers|news|trends|jobs|chief_of_staff) ;; *) echo "unknown agent $a"; exit 1 ;; esac
+            echo "::group::$a"
+            python "$a.py" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  # GitHub pauses schedules in a repository with no activity for 60 days.
+  # Re-enabling the workflow once a week resets that timer, so the agents keep running.
+  keepalive:
+    if: github.event_name == 'schedule' && github.event.schedule == '0 8 * * 1'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/agents.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,80 @@
+"""What the agents look for. Edit this file to change brands, sizes, feeds or job keywords."""
+
+# ---------------------------------------------------------------- sneakers
+SIZES_EU = ["42", "42.5"]
+
+# Brand detected from a shoe's name. Order matters: the first match wins.
+BRANDS = [
+    ("Off-White", ["off-white", "off white", "virgil abloh"]),
+    ("BAPE", ["bape", "a bathing ape", "bapesta", "bape sta"]),
+    ("Zellerfeld", ["zellerfeld"]),
+    ("Jordan", ["jordan", "air jordan", "aj1", "aj4", "aj11"]),
+    ("Nike", ["nike", "air max", "air force", "dunk", "sb dunk", "vomero", "acg", "pegasus"]),
+]
+FAVOURITE_BRANDS = {"Nike", "Jordan", "Zellerfeld", "Off-White", "BAPE"}
+# A shoe also counts as a favourite when it is a collab with one of these.
+COLLAB_PARTNERS = ["nike", "off-white", "off white", "virgil abloh", "bape", "a bathing ape"]
+
+SNEAKER_FEEDS = [
+    ("Sneaker News", "https://sneakernews.com/feed/"),
+    ("Nice Kicks", "https://www.nicekicks.com/feed/"),
+    ("Hypebeast", "https://hypebeast.com/footwear/feed"),
+]
+# Nike's own upcoming-launch feed for the UK (SNKRS). It is not an official public API,
+# so it may change; if it fails, the agent carries on with the feeds above.
+NIKE_UPCOMING = (
+    "https://api.nike.com/product_feed/threads/v3/?anchor=0&count=60"
+    "&filter=marketplace(GB)&filter=language(en-GB)&filter=upcoming(true)"
+    "&filter=channelId(010794e5-35fe-4e32-aaff-cd2c74f89d61)&filter=exclusiveAccess(true,false)"
+    "&sort=effectiveStartSellDateAsc"
+)
+
+# ---------------------------------------------------------------- news
+NEWS_FEEDS = [
+    ("TechCrunch", "https://techcrunch.com/category/artificial-intelligence/feed/"),
+    ("The Verge", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),
+    ("MIT Technology Review", "https://www.technologyreview.com/topic/artificial-intelligence/feed"),
+    ("Ars Technica", "https://arstechnica.com/ai/feed/"),
+    ("Hugging Face", "https://huggingface.co/blog/feed.xml"),
+    ("Google AI", "https://blog.google/technology/ai/rss/"),
+    ("OpenAI", "https://openai.com/news/rss.xml"),
+]
+# Keyword -> (tag, points). A story's score is the sum of its matches.
+NEWS_KEYWORDS = {
+    "agent": ("Agents", 3), "agentic": ("Agents", 3),
+    "fintech": ("FinTech", 4), "bank": ("FinTech", 2), "finance": ("FinTech", 3), "trading": ("FinTech", 2),
+    "forecast": ("Forecasting", 4), "time series": ("Forecasting", 4),
+    "uk ": ("UK", 3), "britain": ("UK", 3), "london": ("UK", 2), "ofcom": ("UK", 2), "fca": ("UK", 3),
+    "open source": ("Open source", 2), "open-source": ("Open source", 2), "open model": ("Open source", 2), "open-weight": ("Open source", 2),
+    "regulation": ("Policy", 2), "eu ai act": ("Policy", 3), "policy": ("Policy", 1),
+    "launch": ("Launch", 1), "release": ("Launch", 1),
+    "benchmark": ("Research", 1), "paper": ("Research", 1),
+    "job": ("Jobs", 1), "hiring": ("Jobs", 2),
+}
+NEWS_MUST_READ_SCORE = 7
+
+# ---------------------------------------------------------------- trends
+TREND_TOPICS = {
+    "AI agents": '"ai agent"',
+    "Model Context Protocol": '"mcp server"',
+    "Small language models": '"small language model"',
+    "RAG": '"retrieval augmented"',
+    "Voice agents": '"voice agent"',
+    "AI in finance": '"llm" finance',
+    "Time-series forecasting": '"time series" forecasting',
+    "Computer vision": '"computer vision"',
+    "Synthetic data": '"synthetic data"',
+    "3D-printed footwear": '"3d printed" shoe',
+}
+
+# ---------------------------------------------------------------- jobs
+JOB_SEARCHES = ["ai", "machine learning", "data analyst", "data scientist", "python", "fintech"]
+JOB_SKILLS = {  # keyword -> points
+    "python": 12, "machine learning": 12, "artificial intelligence": 10, " ai ": 8, "llm": 8,
+    "data analyst": 10, "data scientist": 10, "analytics": 6, "sql": 6, "forecast": 8,
+    "fintech": 12, "finance": 6, "financial services": 8, "power bi": 4, "dashboard": 4,
+    "swift": 4, "ios": 3, "erp": 5, "solutions": 5, "graduate": 8, "junior": 8, "entry level": 8,
+}
+JOB_PENALTIES = {"senior": -15, "staff ": -20, "principal": -25, "head of": -25, "director": -30, "10+ years": -20, "lead ": -10}
+JOB_PLACES = {"birmingham": 20, "west midlands": 15, "remote": 10, "united kingdom": 10, "uk": 8, "london": 4, "hybrid": 4}
+JOB_MIN_SCORE = 40
