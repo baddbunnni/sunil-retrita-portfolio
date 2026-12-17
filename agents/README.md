@@ -21,6 +21,11 @@ Brands, sizes, feeds and keywords are in `config.py`.
 3. Vercel > Project > Settings > Environment Variables: add `NEXT_PUBLIC_SUPABASE_URL` and
    `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the publishable/anon key, never the secret key).
 4. GitHub > Actions > Dashboard agents > Run workflow, with `all`, to fill the dashboard straight away.
+5. Optional, for the office's "Refresh all agents" button: create a fine-grained GitHub token
+   (Settings > Developer settings > Fine-grained tokens) for this repository only, with
+   Actions: Read and write and nothing else. Add it in Vercel as `GH_DISPATCH_TOKEN` (not public:
+   no `NEXT_PUBLIC_` prefix) and redeploy. Only a signed-in, authenticator-verified admin can use it,
+   and it starts at most one manual run at a time.
 
 ## Run one locally
 
