@@ -1,11 +1,11 @@
 // The agents, how often they run, and how late a run can be before it counts as missed.
 // Keep in step with .github/workflows/agents.yml.
 export const AGENTS = [
-  { id: "chief_of_staff", name: "Chief of Staff", href: "/admin", every: "Daily 07:00", staleHours: 26 },
-  { id: "sneakers", name: "Sneaker drops", href: "/admin/sneakers", every: "Every 3 h", staleHours: 7 },
-  { id: "news", name: "AI news scout", href: "/admin/news", every: "Every 4 h", staleHours: 9 },
-  { id: "trends", name: "AI trend scout", href: "/admin/trends", every: "Mondays 08:00", staleHours: 24 * 8 },
-  { id: "jobs", name: "Job scout", href: "/admin/jobs", every: "Daily 06:30", staleHours: 26 }
+  { id: "chief_of_staff", name: "Chief of Staff", href: "/admin", every: "Daily 07:00", staleHours: 26, desc: "Reads every agent's findings each morning, writes your top priorities for the day, checks the team's health and clears out old data." },
+  { id: "sneakers", name: "Sneaker drops", href: "/admin/sneakers", every: "Every 3 h", staleHours: 7, desc: "Watches Nike SNKRS, Zellerfeld and sneaker news for Nike, Jordan, Off-White and BAPE drops, and pings you about raffles in your size." },
+  { id: "news", name: "AI news scout", href: "/admin/news", every: "Every 4 h", staleHours: 9, desc: "Scans AI news feeds and keeps the stories that matter for applied AI, data and FinTech." },
+  { id: "trends", name: "AI trend scout", href: "/admin/trends", every: "Mondays 08:00", staleHours: 24 * 8, desc: "Tracks which AI topics are rising or cooling week to week." },
+  { id: "jobs", name: "Job scout", href: "/admin/jobs", every: "Daily 06:30", staleHours: 26, desc: "Searches Birmingham, UK hybrid and remote roles and scores each one against your skills." }
 ] as const;
 
 export const NAV = [

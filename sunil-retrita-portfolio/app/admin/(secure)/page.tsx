@@ -2,9 +2,7 @@ import Link from "next/link";
 import { getAdmin } from "@/lib/supabase/server";
 import { AGENTS, ago, londonDate } from "@/lib/admin/agents";
 import type { Priority, Run } from "@/lib/admin/types";
-import { Icon } from "@/components/admin/icon";
-
-const ICON: Record<string, string> = { chief_of_staff: "shield", sneakers: "shoe", news: "news", trends: "trend", jobs: "job" };
+import { VirtualOffice, type OfficeAgent } from "@/components/admin/virtual-office";
 
 export default async function MissionControl() {
   const { supabase } = await getAdmin();
@@ -33,7 +31,6 @@ export default async function MissionControl() {
   const problems = cards.filter((c) => c.status === "error" || c.status === "stale");
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/London" }).format(new Date()));
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const label: Record<string, string> = { running: "Running", done: "Done", error: "Needs a look", stale: "Missed a run" };
 
   return (
     <>
@@ -42,8 +39,20 @@ export default async function MissionControl() {
         {AGENTS.length} agents on duty. {working ? `${working} working right now. ` : "None running this minute. "}
         {problems.length ? `${problems.map((p) => p.name).join(" and ")} need${problems.length === 1 ? "s" : ""} a look.` : "No problems."}
       </p>
+      <VirtualOffice
+        agents={cards.map((c) => ({
+          id: c.id,
+          name: c.name,
+          desc: c.desc,
+          every: c.every,
+          href: c.href,
+          status: c.status as OfficeAgent["status"],
+          last: ago(c.last?.started_at ?? null, now),
+          note: c.status === "running" ? "Working on it now." : c.last?.status === "error" ? c.last.error ?? "The last run failed." : c.lastDone?.summary ?? "Waiting for its first run."
+        }))}
+      />
       <div className="a-mc">
-        <article className="a-cos a-panel">
+        <article className="a-cos a-panel" id="priorities">
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h3>Today&apos;s priorities</h3>
             <span className={`a-pill ${cards[0].status}`} style={{ marginLeft: "auto" }}>Chief of Staff · {ago(cards[0].last?.started_at ?? null, now)}</span>
@@ -81,28 +90,6 @@ export default async function MissionControl() {
             ))}
           </div>
         </article>
-      </div>
-
-      <div className="a-agents">
-        {cards.map((c) => (
-          <Link key={c.id} href={c.href} className={`a-agent a-panel${c.status === "running" ? " running" : ""}`}>
-            <div className="hd">
-              <span className="ic"><Icon name={ICON[c.id]} /></span>
-              <div>
-                <h4>{c.name}</h4>
-                <div className="meta">{c.every} · last run {ago(c.last?.started_at ?? null, now)}</div>
-              </div>
-            </div>
-            <div className="find">
-              {c.status === "running" ? "Working on it…" : c.last?.status === "error" ? c.last.error ?? "The last run failed." : c.lastDone?.summary ?? "Waiting for its first run."}
-            </div>
-            {c.status === "running" && <div className="a-scan"><b /></div>}
-            <div className="ft">
-              <span className={`a-pill ${c.status}`}>{label[c.status]}</span>
-              <span className="meta">Open</span>
-            </div>
-          </Link>
-        ))}
       </div>
 
       <section className="a-feed a-panel">
