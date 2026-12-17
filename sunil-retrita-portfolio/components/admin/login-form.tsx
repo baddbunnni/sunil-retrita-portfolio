@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
@@ -19,7 +19,8 @@ function explain(e: unknown): string {
   if (code === "over_request_rate_limit" || code === "over_email_send_rate_limit" || err?.status === 429) return "Too many attempts. Wait a few minutes and try again.";
   if (err?.name === "AuthRetryableFetchError" || err?.name === "TypeError" || err?.status === 0) return "Couldn't reach Supabase. Check that NEXT_PUBLIC_SUPABASE_URL is your project URL (https://<id>.supabase.co) and that Supabase isn't down.";
   if (/invalid api key|no api key/i.test(err?.message ?? "")) return "Supabase rejected the publishable key. Check NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel, then redeploy.";
-  return `Sign-in failed${code ? ` (${code})` : ""}. Try again.`;
+  const detail = [err?.name, code, err?.status, err?.message].filter(Boolean).join(" · ");
+  return `Sign-in failed. Details: ${detail || String(e)}`;
 }
 
 export function LoginForm({ configured }: { configured: boolean }) {
@@ -32,6 +33,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const stage = useRef("start");
 
   if (!configured) {
     return (
@@ -59,9 +61,13 @@ export function LoginForm({ configured }: { configured: boolean }) {
   const done = () => { window.location.assign("/admin"); };
 
   async function afterPassword() {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    stage.current = "check level";
+    const { data: aal, error: aalErr } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalErr) throw aalErr;
     if (aal?.currentLevel === "aal2") return done();
-    const { data: factors } = await supabase.auth.mfa.listFactors();
+    stage.current = "list factors";
+    const { data: factors, error: listErr } = await supabase.auth.mfa.listFactors();
+    if (listErr) throw listErr;
     const verified = factors?.totp?.[0];
     if (verified) {
       setFactorId(verified.id);
@@ -72,6 +78,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
     for (const f of factors?.all ?? []) {
       if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
     }
+    stage.current = "enrol";
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 16)}` });
     if (error || !data) throw error ?? new Error("enrol failed");
     setFactorId(data.id);
@@ -86,17 +93,20 @@ export function LoginForm({ configured }: { configured: boolean }) {
     setBusy(true);
     try {
       if (step === "password") {
+        stage.current = "password";
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         setPassword("");
         await afterPassword();
       } else {
+        stage.current = "verify code";
         const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
         if (error) throw error;
         done();
       }
     } catch (e) {
-      setErr(explain(e));
+      console.error("admin sign-in", e);
+      setErr(`${explain(e)} [step: ${stage.current}]`);
       setCode("");
     } finally {
       setBusy(false);
