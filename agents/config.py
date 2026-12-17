@@ -20,6 +20,11 @@ SNEAKER_FEEDS = [
     ("Nice Kicks", "https://www.nicekicks.com/feed/"),
     ("Hypebeast", "https://hypebeast.com/footwear/feed"),
 ]
+# Zellerfeld's homepage lists its open raffles and drop countdowns.
+ZELLERFELD_URL = "https://www.zellerfeld.com/"
+# Zellerfeld sizes in US men's; EU 42 is about US 8.5 and EU 42.5 about US 9.
+ZELLERFELD_US_SIZES = {"42": "USM 8.5", "42.5": "USM 9"}
+
 # Nike's own upcoming-launch feed for the UK (SNKRS). It is not an official public API,
 # so it may change; if it fails, the agent carries on with the feeds above.
 NIKE_UPCOMING = (
