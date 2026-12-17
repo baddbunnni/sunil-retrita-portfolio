@@ -5,7 +5,7 @@ Small Python scripts that fill the private dashboard at `/admin`. They run on Gi
 
 | Agent | File | Runs (UTC) | Sources |
 | --- | --- | --- | --- |
-| Sneaker drops | `sneakers.py` | every 3 hours | Nike SNKRS UK upcoming launches, Zellerfeld raffles and drops, Sneaker News, Nice Kicks, Hypebeast |
+| Sneaker drops | `sneakers.py` | every 3 hours | Nike SNKRS GB launch calendar, Sneaker News release-date calendar, Zellerfeld raffles and drops, Sneaker News / Nice Kicks / Hypebeast posts |
 | AI news scout | `news.py` | every 4 hours | AI feeds from TechCrunch, The Verge, MIT Technology Review, Ars Technica, Hugging Face, Google, OpenAI |
 | AI trend scout | `trends.py` | Mondays 08:00 | GitHub search, Hacker News |
 | Job scout | `jobs.py` | daily 06:30 | Remotive, Arbeitnow, Adzuna (optional key) |

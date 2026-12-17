@@ -1,13 +1,17 @@
 """Sneaker drops agent: builds the release calendar and sends alerts for Sunil's brands and sizes.
 
 Sources:
-  * Nike SNKRS upcoming launches for the UK (gives draw/FCFS and EU sizes)
+  * Nike SNKRS GB launch calendar page (draw/FCFS, UK sizes, pictures)
+  * Sneaker News' release-date calendar (all brands, pictures, where to buy)
+  * Zellerfeld's homepage (raffles and drop countdowns)
   * Release-date posts from sneaker news feeds (Sneaker News, Nice Kicks, Hypebeast)
 """
 from __future__ import annotations
 
 import html
+import json
 import re
+import time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -20,7 +24,7 @@ LONDON = ZoneInfo("Europe/London")
 MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 DATE_RE = re.compile(r"release date[s]?\s*[:\-]?\s*(?:\w+day,?\s*)?([A-Z][a-z]{2,8})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?", re.I)
 PRICE_RE = re.compile(r"(?:price|retail)\s*[:\-]?\s*([$£€]\s?\d{2,4}(?:\.\d{2})?)", re.I)
-NIKE_METHOD = {"DAN": "draw", "LEO": "fcfs", "FLOW": "fcfs"}
+NIKE_METHOD = {"DAN": "draw", "LEO": "fcfs", "FLOW": "fcfs", "FIFO": "fcfs", "LINE": "fcfs"}
 
 
 def today() -> date:
@@ -39,46 +43,129 @@ def words(s: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", s.lower()) if len(w) > 2}
 
 
+def _nike_state(page: str) -> dict:
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page, re.S)
+    if not m:
+        raise ValueError("no page data found")
+    st = json.loads(m.group(1))["props"]["pageProps"]["initialState"]
+    return json.loads(st) if isinstance(st, str) else st
+
+
 def from_nike(run) -> list[dict]:
+    """Nike SNKRS GB upcoming launches, read from the launch calendar page itself."""
     try:
-        data = http_get(config.NIKE_UPCOMING, headers={"Accept": "application/json"}).json()
+        st = _nike_state(http_get(config.NIKE_LAUNCH_URL).text)
+        prod = st["product"]
+        products = prod["products"]["data"]["items"]
+        views = {v.get("productId"): v for v in (prod.get("launchViews", {}).get("data", {}).get("items") or {}).values()}
+        threads = {}
+        for t in (prod.get("threads", {}).get("data", {}).get("items") or {}).values():
+            for pid in [t.get("productId"), *(t.get("productIds") or [])]:
+                if pid:
+                    threads.setdefault(pid, t)
     except Exception as e:  # noqa: BLE001
         run.warn(f"Nike SNKRS: {e}")
         return []
     out = []
-    for obj in data.get("objects", []):
-        slug = (((obj.get("publishedContent") or {}).get("properties") or {}).get("seo") or {}).get("slug")
-        for p in obj.get("productInfo", []) or []:
-            mp, pc, lv = p.get("merchProduct") or {}, p.get("productContent") or {}, p.get("launchView") or {}
-            when = lv.get("startEntryDate") or mp.get("commerceStartDate")
-            if not when:
-                continue
-            dt = datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone(LONDON)
-            name = pc.get("fullTitle") or pc.get("title") or ""
-            if pc.get("colorDescription") and pc["colorDescription"] not in name:
-                name = f"{name} '{pc['colorDescription']}'"
-            available = {s.get("skuId"): bool(s.get("available")) for s in p.get("availableSkus") or []}
-            sizes = {}
-            for sku in p.get("skus") or []:
-                for spec in sku.get("countrySpecifications") or []:
-                    size = str(spec.get("localizedSize", "")).replace(",", ".")
-                    if size in config.SIZES_EU and "EU" in str(spec.get("localizedSizePrefix", "EU")).upper():
-                        sizes[size] = available.get(sku.get("id"), True) if available else True
-            for s in config.SIZES_EU:
-                sizes.setdefault(s, False)
-            brand, collab, fav = brand_of(f"{mp.get('brand', '')} {name}")
-            price = (p.get("merchPrice") or {}).get("currentPrice")
-            method = NIKE_METHOD.get(str(lv.get("method", "")).upper(), "unknown")
-            url = f"https://www.nike.com/gb/launch/t/{slug}" if slug else None
-            out.append({
-                "source_key": f"nike:{mp.get('styleColor') or slug or name}",
-                "name": clean(name, 140), "brand": brand, "collab": collab, "favourite": fav,
-                "release_date": dt.date().isoformat(), "release_time": dt.strftime("%H:%M"),
-                "price": f"£{price:g}" if isinstance(price, (int, float)) else None,
-                "method": method, "sizes": sizes,
-                "retailers": [{"name": "Nike SNKRS", "url": url, "method": "Draw" if method == "draw" else "First come, first served"}] if url else [],
-                "image_url": ((p.get("imageUrls") or {}).get("productImageUrl")), "source": "Nike SNKRS", "url": url,
-            })
+    for pid, p in products.items():
+        if p.get("productType") != "FOOTWEAR":
+            continue
+        lv = views.get(pid) or {}
+        when = lv.get("startEntryDate") or p.get("commerceStartDate")
+        if not when:
+            continue
+        dt = datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone(LONDON)
+        t = threads.get(pid) or {}
+        seo = (t.get("seo") or {})
+        name = re.sub(r"\s*(\([A-Z0-9-]+\))?\s*Release Date\s*$", "", seo.get("title") or "", flags=re.I).strip()
+        if not name:
+            name = p.get("title") or ""
+            q = re.search(r"'([^']+)'", t.get("title") or "")
+            if q:
+                name = f"{name} '{q.group(1)}'"
+        sizes = {}
+        for sku in p.get("skus") or []:
+            for spec in sku.get("country_specifications") or []:
+                uk = str(spec.get("localized_size", "")).split(" ")[0]
+                for eu, want in config.NIKE_UK_SIZES.items():
+                    if uk == want:
+                        sizes[eu] = sizes.get(eu, False) or bool(sku.get("available", True))
+        for s in config.SIZES_EU:
+            sizes.setdefault(s, False)
+        brand, collab, fav = brand_of(f"Nike {name}")
+        price = p.get("currentPrice")
+        method = NIKE_METHOD.get(str(lv.get("method", "")).upper(), "fcfs")
+        slug = seo.get("slug")
+        url = f"https://www.nike.com/gb/launch/t/{slug}" if slug else config.NIKE_LAUNCH_URL
+        out.append({
+            "source_key": f"nike:{p.get('styleColor') or slug or pid}",
+            "name": clean(name, 140), "brand": brand, "collab": collab, "favourite": fav,
+            "release_date": dt.date().isoformat(), "release_time": dt.strftime("%H:%M"),
+            "price": f"£{price:g}" if isinstance(price, (int, float)) else None,
+            "method": method, "sizes": sizes,
+            "retailers": [{"name": "Nike SNKRS", "url": url, "method": "Draw" if method == "draw" else "First come, first served"}],
+            "image_url": p.get("imageSrc") if str(p.get("imageSrc", "")).startswith("https://") else None,
+            "source": "Nike SNKRS", "url": url, "style": p.get("styleColor"),
+        })
+    return out
+
+
+SN_BOX = re.compile(r'<div class="releases-box(.*?)(?=<div class="releases-box|\Z)', re.S)
+
+
+def _sn_field(box: str, label: str) -> str:
+    m = re.search(rf"<span>{label}:\s*</span>\s*([^<]+)", box)
+    return html.unescape(m.group(1)).strip() if m else ""
+
+
+def parse_sneakernews(page: str) -> list[dict]:
+    """Release cards from Sneaker News' release-date calendar."""
+    out = []
+    for m in SN_BOX.finditer(page):
+        box = m.group(1)
+        title = re.search(r'class="prod-name"[^>]*href="(https://sneakernews\.com/[^"]+)"[^>]*>(.*?)</a>', box, re.S)
+        when = re.search(r'<span class="release-date">\s*([A-Z][a-z]+) (\d{1,2}), (\d{4})', box)
+        if not title or not when:
+            continue  # no exact date yet
+        mo = MONTHS.get(when.group(1)[:3].lower())
+        if not mo:
+            continue
+        try:
+            d = date(int(when.group(3)), mo, int(when.group(2)))
+        except ValueError:
+            continue
+        img = re.search(r'<div class="image-box">.*?<img[^>]+src="(https://[^"]+)"', box, re.S)
+        price = re.search(r'Retail Price:\s*([$£€]\s?[\d,.]+)', box)
+        stores = []
+        for s in re.finditer(r'<a[^>]+class="release-store"[^>]+href="(https://[^"]+)"[^>]*>(.*?)</a>\s*(?:<span[^>]*>(.*?)</span>)?', box, re.S):
+            stores.append({"name": clean(s.group(2), 40), "url": s.group(1), "method": clean(s.group(3) or "", 40) or None})
+        name = clean(html.unescape(title.group(2)), 140)
+        low = box.lower()
+        out.append({
+            "source_key": f"sncal:{title.group(1).rstrip('/').rsplit('/', 1)[-1]}", "name": name,
+            "release_date": d.isoformat(), "release_time": None,
+            "price": price.group(1).replace(" ", "") if price else None,
+            "method": "raffle" if ("raffle" in low or "draw" in low) else "unknown",
+            "sizes": None, "retailers": stores[:6], "image_url": img.group(1) if img else None,
+            "source": "Sneaker News", "url": title.group(1), "style": _sn_field(box, "Style Code") or None,
+        })
+    return out
+
+
+def from_sneakernews(run) -> list[dict]:
+    out: list[dict] = []
+    for page in range(1, config.SNEAKERNEWS_PAGES + 1):
+        try:
+            rows = parse_sneakernews(http_get(config.SNEAKERNEWS_CALENDAR.format(page=page)).text)
+        except Exception as e:  # noqa: BLE001
+            run.warn(f"Sneaker News calendar: {e}")
+            break
+        if not rows:
+            break
+        out += rows
+        time.sleep(1)
+    for r in out:
+        r["brand"], r["collab"], r["favourite"] = brand_of(r["name"])
     return out
 
 
@@ -222,12 +309,21 @@ def main() -> None:
         t = today()
         lo, hi = t - timedelta(days=30), t + timedelta(days=180)
         nike = from_nike(run)
+        cal = from_sneakernews(run)
         feeds = from_feeds(run)
         zf = from_zellerfeld(run)
-        # Skip a feed post when Nike already lists the same shoe on the same day.
-        nike_words = [(n["release_date"], words(n["name"])) for n in nike]
-        feeds = [f for f in feeds if not any(d == f["release_date"] and len(w & words(f["name"])) >= 3 for d, w in nike_words)]
-        rows = {r["source_key"]: r for r in nike + zf + feeds if lo.isoformat() <= r["release_date"] <= hi.isoformat()}
+        # Nike's own listing wins over the same shoe (style code) on the Sneaker News calendar,
+        # and a calendar card wins over the news post it links to.
+        nike_codes = {n["style"] for n in nike if n.get("style")}
+        cal = [c for c in cal if not (c.get("style") and c["style"] in nike_codes)]
+        cal_urls = {c["url"] for c in cal}
+        feeds = [f for f in feeds if f["url"] not in cal_urls]
+        # Skip a feed post when Nike or the calendar already has the same shoe on the same day.
+        known_words = [(n["release_date"], words(n["name"])) for n in nike + cal]
+        feeds = [f for f in feeds if not any(d == f["release_date"] and len(w & words(f["name"])) >= 3 for d, w in known_words)]
+        rows = {r["source_key"]: r for r in nike + zf + cal + feeds if lo.isoformat() <= r["release_date"] <= hi.isoformat()}
+        for r in rows.values():
+            r.pop("style", None)
         first_run = not db.select("sneaker_drops", "select=id&limit=1")
 
         # Pictures: keep one found on an earlier run, else read the article's og:image

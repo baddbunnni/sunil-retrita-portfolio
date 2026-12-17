@@ -15,6 +15,11 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
   const t = parse(today);
   const [month, setMonth] = useState(new Date(t.getFullYear(), t.getMonth(), 1));
   const [filters, setFilters] = useState(new Set(BRANDS));
+  // Pictures some sites refuse to show elsewhere: fall back to a placeholder instead of a broken image.
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [broken, setBroken] = useState<Set<number>>(new Set());
+  const pic = (d: Drop) => (broken.has(d.id) ? undefined : safeUrl(d.image_url));
+  const fail = (id: number) => setBroken((b) => new Set(b).add(id));
   const upcoming = drops.filter((d) => d.release_date >= today);
   const [sel, setSel] = useState<number | null>((upcoming.find((d) => d.favourite) ?? upcoming[0] ?? drops[0])?.id ?? null);
 
@@ -61,16 +66,24 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
           <div className="a-days">
             {days.map((d) => {
               const k = key(d);
-              const list = drops.filter((x) => x.release_date === k && inFilter(x));
+              // Your brands first, then the rest; at most 3 cards a day so the grid stays readable.
+              const all = drops.filter((x) => x.release_date === k && inFilter(x)).sort((a, b) => Number(b.favourite) - Number(a.favourite));
+              const open = expanded === k;
+              const list = open ? all : all.slice(0, 3);
               return (
                 <div key={k} className={`a-day${d.getMonth() !== month.getMonth() ? " out" : ""}${k === today ? " today" : ""}`}>
                   <span className="dn">{d.getDate()}</span>
                   {list.map((x) => (
                     <button key={x.id} type="button" aria-label={x.name} onClick={() => setSel(x.id)}
                       className={`a-drop${x.favourite ? " fav" : ""}${x.favourite && hasSize(x) ? " sz" : ""}${isRaffle(x) ? " raffle" : ""}${x.id === sel ? " sel" : ""}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {pic(x) && <img className="dimg" src={pic(x)} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => fail(x.id)} />}
                       {x.name}<small>{x.brand}{x.price ? ` · ${x.price}` : ""}</small>
                     </button>
                   ))}
+                  {all.length > 3 && (
+                    <button type="button" className="a-more" onClick={() => setExpanded(open ? null : k)}>{open ? "Show less" : `+${all.length - 3} more`}</button>
+                  )}
                 </div>
               );
             })}
@@ -86,9 +99,9 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
         <aside className="a-detail a-panel" aria-live="polite">
           {chosen ? (
             <>
-              <div className={`shoe${safeUrl(chosen.image_url) ? "" : " none"}`}>
+              <div className={`shoe${pic(chosen) ? "" : " none"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {safeUrl(chosen.image_url) ? <img key={chosen.id} src={safeUrl(chosen.image_url)} alt={chosen.name} referrerPolicy="no-referrer" loading="lazy" /> : <span className="muted">No picture yet</span>}
+                {pic(chosen) ? <img key={chosen.id} src={pic(chosen)} alt={chosen.name} referrerPolicy="no-referrer" onError={() => fail(chosen.id)} /> : <span className="muted">{chosen.image_url ? "The site blocked this picture. Open the link to see it." : "No picture yet"}</span>}
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
                 <span className="a-tag">{chosen.brand}</span>
@@ -141,7 +154,7 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
               return (
                 <button key={x.id} type="button" className="a-up" onClick={() => pick(x)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {safeUrl(x.image_url) && <img className="thumb" src={safeUrl(x.image_url)} alt="" referrerPolicy="no-referrer" loading="lazy" />}
+                  {pic(x) && <img className="thumb" src={pic(x)} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => fail(x.id)} />}
                   <div className="d">{d.getDate()}<small>{d.toLocaleDateString("en-GB", { month: "short" })}</small></div>
                   <div><b>{x.name}</b><span>{isRaffle(x) ? "Raffle · " : ""}{sz}</span></div>
                 </button>
