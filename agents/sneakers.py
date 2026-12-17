@@ -2,9 +2,9 @@
 
 Sources:
   * Nike SNKRS GB launch calendar page (draw/FCFS, UK sizes, pictures)
-  * Sneaker News' release-date calendar (all brands, pictures, where to buy)
+  * Release-date calendars from Sneaker News, Nice Kicks and Sneaker Files (all brands, pictures)
   * Zellerfeld's homepage (raffles and drop countdowns)
-  * Release-date posts from sneaker news feeds (Sneaker News, Nice Kicks, Hypebeast)
+  * Release-date posts from the Sneaker News and Hypebeast feeds
 """
 from __future__ import annotations
 
@@ -169,6 +169,101 @@ def from_sneakernews(run) -> list[dict]:
     return out
 
 
+def parse_nicekicks(page: str) -> list[dict]:
+    """Release cards from Nice Kicks' release-date calendar (each card carries its data as JSON)."""
+    out = []
+    for card in re.finditer(r'<article class="ccard"([^>]*)>(.*?)</article>', page, re.S):
+        attrs, body = card.group(1), card.group(2)
+        m = re.search(r'data-nk-buy="([^"]+)"', body)
+        if not m:
+            continue
+        try:
+            j = json.loads(html.unescape(m.group(1)))
+        except ValueError:
+            continue
+        url, ts = j.get("url") or "", j.get("ts")
+        if not url.startswith("https://www.nicekicks.com/") or not ts:
+            continue
+        dt = datetime.fromtimestamp(int(ts), LONDON)
+        name = clean(j.get("n"), 120)
+        if j.get("cw") and j["cw"].split("/")[0].lower() not in name.lower():
+            name = f"{name} '{clean(j['cw'], 40)}'"
+        brand_attr = re.search(r'data-brand="([^"]*)"', attrs)
+        imgs = [g for g in (j.get("g") or []) if str(g).startswith("https://")]
+        stores = [{"name": clean(r.get("name"), 40), "url": r.get("url"), "method": clean(r.get("st"), 30).title() or None}
+                  for r in (j.get("r") or []) if str(r.get("url", "")).startswith("https://")]
+        out.append({
+            "source_key": f"nk:{url.rstrip('/').rsplit('/', 1)[-1]}", "name": name,
+            "release_date": dt.date().isoformat(), "release_time": None,
+            "price": clean(j.get("rp"), 20) or None, "method": "raffle" if any("raffle" in str(r.get("st", "")).lower() for r in (j.get("r") or [])) else "unknown",
+            "sizes": None, "retailers": stores[:6], "image_url": imgs[0] if imgs else None,
+            "source": "Nice Kicks", "url": url, "style": clean(j.get("sc"), 30) or None,
+            "brand_hint": (brand_attr.group(1) if brand_attr else "").replace("-", " "),
+        })
+    return out
+
+
+def from_nicekicks(run) -> list[dict]:
+    out: list[dict] = []
+    for page in range(1, config.NICEKICKS_PAGES + 1):
+        url = config.NICEKICKS_CALENDAR + (f"page/{page}/" if page > 1 else "")
+        try:
+            rows = parse_nicekicks(http_get(url).text)
+        except Exception as e:  # noqa: BLE001
+            if page == 1:
+                run.warn(f"Nice Kicks calendar: {e}")
+            break
+        if not rows:
+            break
+        out += rows
+        time.sleep(1)
+    for r in out:
+        r["brand"], r["collab"], r["favourite"] = brand_of(f"{r.pop('brand_hint')} {r['name']}")
+    return out
+
+
+SF_CARD = re.compile(r'<article class="kt-blocks-post-grid-item(.*?)</article>', re.S)
+
+
+def parse_sneakerfiles(page: str) -> list[dict]:
+    """Release cards from Sneaker Files' release-date page."""
+    out = []
+    for card in SF_CARD.finditer(page):
+        c = card.group(1)
+        title = re.search(r'<h3 class="entry-title"><a href="(https://www\.sneakerfiles\.com/[^"]+)"[^>]*>(.*?)</a>', c, re.S)
+        when = re.search(r"Release Date:\s*([A-Z][a-z]+)\.? (\d{1,2}),? (\d{4})", c)
+        if not title or not when:
+            continue
+        mo = MONTHS.get(when.group(1)[:3].lower())
+        try:
+            d = date(int(when.group(3)), mo, int(when.group(2))) if mo else None
+        except ValueError:
+            d = None
+        if not d:
+            continue
+        img = re.search(r'(?:data-src|src)="(https://[^"]+\.(?:jpe?g|png|webp))"', c)
+        price = re.search(r"Price:\s*([$£€][\d,.]+)", c)
+        style = re.search(r"Style Code:\s*([A-Z0-9-]+)", c)
+        name = clean(html.unescape(title.group(2)), 140)
+        brand, collab, fav = brand_of(name)
+        out.append({
+            "source_key": f"sf:{title.group(1).rstrip('/').rsplit('/', 1)[-1]}", "name": name, "brand": brand, "collab": collab,
+            "favourite": fav, "release_date": d.isoformat(), "release_time": None,
+            "price": price.group(1) if price else None, "method": "unknown", "sizes": None, "retailers": [],
+            "image_url": img.group(1) if img else None, "source": "Sneaker Files", "url": title.group(1),
+            "style": style.group(1) if style else None,
+        })
+    return out
+
+
+def from_sneakerfiles(run) -> list[dict]:
+    try:
+        return parse_sneakerfiles(http_get(config.SNEAKERFILES_CALENDAR).text)
+    except Exception as e:  # noqa: BLE001
+        run.warn(f"Sneaker Files: {e}")
+        return []
+
+
 def parse_date(month: str, day: str, year: str | None, posted: date) -> date | None:
     m = MONTHS.get(month[:3].lower())
     if not m:
@@ -309,16 +404,29 @@ def main() -> None:
         t = today()
         lo, hi = t - timedelta(days=30), t + timedelta(days=180)
         nike = from_nike(run)
-        cal = from_sneakernews(run)
-        feeds = from_feeds(run)
         zf = from_zellerfeld(run)
-        # Nike's own listing wins over the same shoe (style code) on the Sneaker News calendar,
-        # and a calendar card wins over the news post it links to.
-        nike_codes = {n["style"] for n in nike if n.get("style")}
-        cal = [c for c in cal if not (c.get("style") and c["style"] in nike_codes)]
+        # Calendars in order of trust; the same shoe (style code) is kept once, from the first source.
+        calendars = from_sneakernews(run) + from_nicekicks(run) + from_sneakerfiles(run)
+        feeds = from_feeds(run)
+        seen_codes = {n["style"].upper() for n in nike if n.get("style")}
+        cal = []
+        for c in calendars:
+            code = (c.get("style") or "").upper()
+            if code and code in seen_codes:
+                continue
+            if code:
+                seen_codes.add(code)
+            cal.append(c)
+        # Same shoe, same day, from two calendars without a style code: keep the first.
+        kept: list[dict] = []
+        for c in cal:
+            w = words(c["name"])
+            if c.get("style") or not any(k["release_date"] == c["release_date"] and len(w & words(k["name"])) >= 3 for k in kept):
+                kept.append(c)
+        cal = kept
         cal_urls = {c["url"] for c in cal}
         feeds = [f for f in feeds if f["url"] not in cal_urls]
-        # Skip a feed post when Nike or the calendar already has the same shoe on the same day.
+        # Skip a feed post when Nike or a calendar already has the same shoe on the same day.
         known_words = [(n["release_date"], words(n["name"])) for n in nike + cal]
         feeds = [f for f in feeds if not any(d == f["release_date"] and len(w & words(f["name"])) >= 3 for d, w in known_words)]
         rows = {r["source_key"]: r for r in nike + zf + cal + feeds if lo.isoformat() <= r["release_date"] <= hi.isoformat()}
