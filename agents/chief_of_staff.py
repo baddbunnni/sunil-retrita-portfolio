@@ -3,8 +3,9 @@
 Rules, in order (no AI needed, so no cost):
   1. A draw/raffle or drop from your brands in the next 2 days
   2. The best new job match (score 70+) from the last 2 days
-  3. Today's top must-read AI story
-  4. Any agent that failed or missed its schedule
+  3. A good-fit event in the next 3 days
+  4. Today's top must-read AI story
+  5. Any agent that failed or missed its schedule
 Then it tidies old rows so the free database stays small, and sends a morning push.
 """
 from __future__ import annotations
@@ -20,7 +21,8 @@ def z(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 LONDON = ZoneInfo("Europe/London")
-AGENTS = {"sneakers": ("Sneaker drops", 7), "news": ("AI news scout", 9), "trends": ("AI trend scout", 24 * 8), "jobs": ("Job scout", 26)}
+AGENTS = {"sneakers": ("Sneaker drops", 7), "news": ("AI news scout", 9), "trends": ("AI trend scout", 24 * 8), "jobs": ("Job scout", 26),
+          "events": ("Event scout", 26), "github": ("GitHub coach", 24 * 8)}
 
 
 def main() -> None:
@@ -43,6 +45,12 @@ def main() -> None:
         if jobs:
             j = jobs[0]
             prios.append({"title": f"Look at the {j['title']} role", "detail": f"{j.get('company') or 'New role'} · {j['score']}% match.", "source": "Job scout", "link": "/admin/jobs"})
+
+        soon = db.select("event_items", f"select=title,starts_at,online,location&score=gte.55&starts_at=gte.{z(now)}&starts_at=lte.{z(now + timedelta(days=3))}&order=score.desc&limit=1")
+        if soon:
+            e = soon[0]
+            when = datetime.fromisoformat(e["starts_at"].replace("Z", "+00:00")).astimezone(LONDON).strftime("%a %d %b, %H:%M")
+            prios.append({"title": f"Go to {e['title']}", "detail": f"{when} · {'online' if e['online'] else e.get('location') or 'in person'}.", "source": "Events", "link": "/admin/events"})
 
         news = db.select("news_items", f"select=title,source&tags=cs.{{must-read}}&published_at=gte.{z(now - timedelta(days=1))}&order=score.desc&limit=1")
         if news:

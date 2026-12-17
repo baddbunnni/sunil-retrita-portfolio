@@ -5,7 +5,9 @@ export const AGENTS = [
   { id: "sneakers", name: "Sneaker drops", href: "/admin/sneakers", every: "Every 3 h", staleHours: 7, desc: "Watches Nike SNKRS, Zellerfeld and sneaker news for Nike, Jordan, Off-White and BAPE drops, and pings you about raffles in your size." },
   { id: "news", name: "AI news scout", href: "/admin/news", every: "Every 4 h", staleHours: 9, desc: "Scans AI news feeds and keeps the stories that matter for applied AI, data and FinTech." },
   { id: "trends", name: "AI trend scout", href: "/admin/trends", every: "Mondays 08:00", staleHours: 24 * 8, desc: "Tracks which AI topics are rising or cooling week to week." },
-  { id: "jobs", name: "Job scout", href: "/admin/jobs", every: "Daily 06:30", staleHours: 26, desc: "Searches Birmingham, UK hybrid and remote roles and scores each one against your skills." }
+  { id: "jobs", name: "Job scout", href: "/admin/jobs", every: "Daily 06:30", staleHours: 26, desc: "Searches Birmingham, UK hybrid and remote roles and scores each one against your skills." },
+  { id: "events", name: "Event scout", href: "/admin/events", every: "Daily 05:50", staleHours: 26, desc: "Finds hackathons and tech meetups in Birmingham or online, from Devpost, MLH and Meetup, and scores how well each fits you." },
+  { id: "github", name: "GitHub coach", href: "/admin/github", every: "Mondays 08:15", staleHours: 24 * 8, desc: "Looks over your public GitHub each week and gives a few concrete nudges: activity, profile, READMEs and repos worth adding to your portfolio." }
 ] as const;
 
 export const NAV = [
@@ -14,6 +16,8 @@ export const NAV = [
   { href: "/admin/news", label: "AI news", icon: "news" },
   { href: "/admin/trends", label: "AI trends", icon: "trend" },
   { href: "/admin/jobs", label: "Job scout", icon: "job" },
+  { href: "/admin/events", label: "Events", icon: "calendar" },
+  { href: "/admin/github", label: "GitHub coach", icon: "code" },
   { href: "/admin/settings", label: "Settings", icon: "cog" }
 ] as const;
 

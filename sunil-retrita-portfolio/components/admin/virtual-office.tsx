@@ -20,15 +20,17 @@ type Pose = Pt & { ms: number; walking: boolean; left: boolean; carry: boolean; 
 
 // Scene coordinates are percentages of the office (16:9). A sprite's x/y is its top-left corner.
 const DESKS: Record<string, { desk: Pt; seat: Pt; front: Pt; tipUp?: boolean }> = {
-  sneakers: { desk: { x: 6, y: 38 }, seat: { x: 9, y: 28 }, front: { x: 11, y: 48 } },
-  news: { desk: { x: 34, y: 38 }, seat: { x: 37, y: 28 }, front: { x: 39, y: 48 } },
-  trends: { desk: { x: 6, y: 74 }, seat: { x: 9, y: 64 }, front: { x: 21, y: 80 }, tipUp: true },
-  jobs: { desk: { x: 34, y: 74 }, seat: { x: 37, y: 64 }, front: { x: 49, y: 80 }, tipUp: true }
+  sneakers: { desk: { x: 2, y: 36 }, seat: { x: 5, y: 26 }, front: { x: 7, y: 47 } },
+  news: { desk: { x: 21, y: 36 }, seat: { x: 24, y: 26 }, front: { x: 26, y: 47 } },
+  jobs: { desk: { x: 40, y: 36 }, seat: { x: 43, y: 26 }, front: { x: 45, y: 47 } },
+  trends: { desk: { x: 2, y: 68 }, seat: { x: 5, y: 58 }, front: { x: 7, y: 79 }, tipUp: true },
+  events: { desk: { x: 21, y: 68 }, seat: { x: 24, y: 58 }, front: { x: 26, y: 79 }, tipUp: true },
+  github: { desk: { x: 40, y: 68 }, seat: { x: 43, y: 58 }, front: { x: 45, y: 79 }, tipUp: true }
 };
 const CHIEF = { desk: { x: 75, y: 42 }, seat: { x: 80, y: 32 } };
 const DOOR: Pt = { x: 61, y: 62 };
 const REPORT: Pt = { x: 74, y: 56 };
-const ORDER = ["sneakers", "news", "jobs", "trends"];
+const ORDER = ["sneakers", "news", "jobs", "github", "events", "trends"];
 
 type Look = { hair: string; skin: string; shirt: string; pants: string; extra?: [number, number, number, number, string][] };
 const LOOKS: Record<string, Look> = {
@@ -36,6 +38,8 @@ const LOOKS: Record<string, Look> = {
   sneakers: { hair: "#e63946", skin: "#8d5524", shirt: "#e9edf5", pants: "#2d3a5a", extra: [[2, 0, 7, 1, "#e63946"], [7, 1, 3, 1, "#b8222e"]] },
   news: { hair: "#f4d35e", skin: "#f1c27d", shirt: "#3a86ff", pants: "#22304d", extra: [[2, 3, 2, 1, "#111827"], [5, 3, 2, 1, "#111827"], [4, 3, 1, 1, "#111827"]] },
   trends: { hair: "#6a4c93", skin: "#c68642", shirt: "#79e0b5", pants: "#273248", extra: [[1, 0, 8, 1, "#374151"], [1, 1, 1, 3, "#374151"], [8, 1, 1, 3, "#374151"]] },
+  events: { hair: "#c2410c", skin: "#f1c27d", shirt: "#a78bfa", pants: "#2a2f45", extra: [[3, 7, 1, 4, "#f8fafc"], [6, 7, 1, 4, "#f8fafc"]] },
+  github: { hair: "#e5e7eb", skin: "#6b4226", shirt: "#24292f", pants: "#1f2937", extra: [[4, 8, 2, 2, "#f8fafc"]] },
   jobs: { hair: "#111111", skin: "#e8b98a", shirt: "#f2c14e", pants: "#2a2f45", extra: [[4, 7, 1, 3, "#5378ff"], [4, 10, 1, 1, "#ffffff"]] }
 };
 
@@ -287,8 +291,8 @@ export function VirtualOffice({ agents }: { agents: OfficeAgent[] }) {
         </div>
         <span className="vo-glass" style={{ top: "20%", height: "36%" }} />
         <span className="vo-glass" style={{ top: "80%", height: "20%" }} />
-        <span className="vo-plant" style={{ left: "1.5%", top: "22%" }} />
-        <span className="vo-plant" style={{ left: "55%", top: "22%" }} />
+        <span className="vo-plant" style={{ left: "0.5%", top: "22%" }} />
+        <span className="vo-plant" style={{ left: "58%", top: "22%" }} />
         <span className="vo-plant" style={{ left: "94%", top: "84%" }} />
         <span className="vo-cooler" style={{ left: "55%", top: "84%" }} />
         <span className="vo-rug" />
@@ -319,7 +323,7 @@ export function VirtualOffice({ agents }: { agents: OfficeAgent[] }) {
               key={`h-${id}`}
               href={a.href}
               className={`vo-hot${d.tipUp ? " up" : ""}`}
-              style={{ left: `${d.desk.x - 1}%`, top: `${d.seat.y}%` }}
+              style={{ left: `${d.desk.x - 0.5}%`, top: `${d.seat.y}%` }}
               aria-label={`${a.name}: ${label[a.status]}. ${a.desc}`}
             >
               {tip(a)}

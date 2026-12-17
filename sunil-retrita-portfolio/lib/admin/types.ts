@@ -5,3 +5,6 @@ export type Drop = { id: number; name: string; brand: string; collab: boolean; f
 export type News = { id: number; url: string; title: string; source: string | null; summary: string | null; published_at: string | null; tags: string[]; score: number };
 export type Trend = { id: number; week: string; topic: string; score: number; change_pct: number | null; series: number[]; notes: string | null };
 export type Job = { id: number; url: string; title: string; company: string | null; location: string | null; salary: string | null; posted_at: string | null; score: number; reasons: string[]; tags: string[]; source: string | null };
+export type EventItem = { id: number; url: string; title: string; kind: "hackathon" | "meetup"; source: string | null; organiser: string | null; starts_at: string | null; ends_at: string | null; online: boolean; location: string | null; prize: string | null; tags: string[]; score: number; image_url: string | null };
+export type GithubTip = { id: number; week: string; rank: number; repo: string | null; tip: string; detail: string | null; kind: "activity" | "profile" | "portfolio" | "tidy"; link: string | null };
+export type GithubStats = { week: string; repos: number; commits_7d: number; active_days_7d: number; stars: number; followers: number };

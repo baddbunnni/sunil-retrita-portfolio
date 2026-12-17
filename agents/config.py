@@ -83,3 +83,36 @@ JOB_SKILLS = {  # keyword -> points
 JOB_PENALTIES = {"senior": -15, "staff ": -20, "principal": -25, "head of": -25, "director": -30, "10+ years": -20, "lead ": -10}
 JOB_PLACES = {"birmingham": 20, "west midlands": 15, "remote": 10, "united kingdom": 10, "uk": 8, "london": 4, "hybrid": 4}
 JOB_MIN_SCORE = 40
+
+# --- Event scout: Birmingham in person, or online/remote anywhere ---
+EVENT_NEARBY = ["birmingham", "solihull", "coventry", "wolverhampton", "west bromwich", "walsall", "dudley",
+                "west midlands", "warwick", "leamington", "lichfield", "redditch", "bromsgrove", "aston", "edgbaston"]
+DEVPOST_API = "https://devpost.com/api/hackathons"
+DEVPOST_PAGES = 8
+MLH_SEASON_URL = "https://www.mlh.com/seasons/{season}/events"
+# Meetup group pages (the group's home page lists its next events). Add or remove slugs freely.
+# Groups outside Birmingham only count when the event is online.
+MEETUP_GROUPS = [
+    "birmingham-tech-network",
+    "birmingham-databricks-meetup-group",
+    "birmingham-dotnet-and-xamarin-user-group",
+    "fizzpop-birminghams-makerspace",
+    "d365ppug",
+    "agent-builders",
+    "london-machine-learning-meetup-group",
+    "microsoft-reactor-london",
+    "databricks-practitioners-uk",
+]
+EVENT_KEYWORDS = {  # keyword -> points, matched on title, themes and organiser
+    "ai": 12, "artificial intelligence": 12, "machine learning": 12, "ml ": 6, "llm": 12, "agent": 10, "genai": 10,
+    "data": 8, "python": 8, "fintech": 12, "finance": 6, "databricks": 6, "cloud": 4, "azure": 4, "startup": 4,
+    "hackathon": 10, "student": 6, "beginner": 4, "career": 4, "networking": 4, "tech": 3,
+}
+EVENT_ALERT_SCORE = 60
+EVENT_DAYS_AHEAD = 120
+
+# --- GitHub coach ---
+GITHUB_USER = "baddbunnni"
+PORTFOLIO_REPO = "baddbunnni/sunil-retrita-portfolio"
+PORTFOLIO_PROJECTS_PATH = "sunil-retrita-portfolio/lib/projects.ts"
+GITHUB_STALE_DAYS = 120
