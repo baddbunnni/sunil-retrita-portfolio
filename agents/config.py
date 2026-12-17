@@ -25,14 +25,16 @@ ZELLERFELD_URL = "https://www.zellerfeld.com/"
 # Zellerfeld sizes in US men's; EU 42 is about US 8.5 and EU 42.5 about US 9.
 ZELLERFELD_US_SIZES = {"42": "USM 8.5", "42.5": "USM 9"}
 
-# Nike's own upcoming-launch feed for the UK (SNKRS). It is not an official public API,
-# so it may change; if it fails, the agent carries on with the feeds above.
-NIKE_UPCOMING = (
-    "https://api.nike.com/product_feed/threads/v3/?anchor=0&count=60"
-    "&filter=marketplace(GB)&filter=language(en-GB)&filter=upcoming(true)"
-    "&filter=channelId(010794e5-35fe-4e32-aaff-cd2c74f89d61)&filter=exclusiveAccess(true,false)"
-    "&sort=effectiveStartSellDateAsc"
-)
+# Nike's SNKRS launch calendar for Great Britain. The page carries its launch data, so the
+# agent reads the same page a browser does (robots.txt allows it). EU 42 = UK 7.5, EU 42.5 = UK 8.
+NIKE_LAUNCH_URL = "https://www.nike.com/gb/launch?s=upcoming"
+NIKE_UK_SIZES = {"42": "7.5", "42.5": "8"}
+
+# Sneaker News' release-date calendar (all brands, with pictures and where to buy).
+# This is the endpoint its own "load more" uses; robots.txt allows it.
+SNEAKERNEWS_CALENDAR = ("https://sneakernews.com/wp-admin/admin-ajax.php?action=release_date_load_more"
+                        "&nextpage={page}&category_name=sneaker-release&start_from=0&page_id=225762&last_month_box=&type=undefined")
+SNEAKERNEWS_PAGES = 12
 
 # ---------------------------------------------------------------- news
 NEWS_FEEDS = [
