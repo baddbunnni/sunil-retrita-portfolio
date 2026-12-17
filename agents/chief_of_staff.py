@@ -20,7 +20,7 @@ def z(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 LONDON = ZoneInfo("Europe/London")
-AGENTS = {"sneakers": ("Sneaker drops", 7), "news": ("AI news scout", 9), "trends": ("AI trend scout", 24 * 8), "jobs": ("Job scout", 26)}
+AGENTS = {"sneakers": ("Sneaker drops", 7), "news": ("AI news scout", 9), "trends": ("AI trend scout", 24 * 8), "jobs": ("Job scout", 26), "tailor": ("CV tailor", 26)}
 
 
 def main() -> None:

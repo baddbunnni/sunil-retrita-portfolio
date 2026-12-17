@@ -112,3 +112,8 @@ SKILL_LABELS = {"power bi": "Power BI", "next.js": "Next.js", "swiftui": "SwiftU
 
 def skill_label(s: str) -> str:
     return SKILL_LABELS.get(s, s[:1].upper() + s[1:])
+
+# ---------------------------------------------------------------- CV tailoring (Gemini free tier)
+TAILOR_PER_DAY = 3          # top matches tailored each morning
+TAILOR_MIN_SCORE = 60
+GEMINI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"]  # first one that answers is used

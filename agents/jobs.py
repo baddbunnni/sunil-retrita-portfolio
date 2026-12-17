@@ -142,7 +142,7 @@ def main() -> None:
             s, reasons = score(title, text, j["location"] or "", cv_skills)
             if s < config.JOB_MIN_SCORE:
                 continue
-            rows[j["url"]] = {**j, "title": title, "score": s, "reasons": reasons, "tags": []}
+            rows[j["url"]] = {**j, "title": title, "score": s, "reasons": reasons, "tags": [], "description": text}
         if rows:
             db.upsert("job_items", list(rows.values()), "url")
         top = max((r["score"] for r in rows.values()), default=0)
