@@ -84,6 +84,35 @@ JOB_PENALTIES = {"senior": -15, "staff ": -20, "principal": -25, "head of": -25,
 JOB_PLACES = {"birmingham": 20, "west midlands": 15, "remote": 10, "united kingdom": 10, "uk": 8, "london": 4, "hybrid": 4}
 JOB_MIN_SCORE = 40
 
+# ---------------------------------------------------------------- CV matching
+# Languages you can work in. Roles that need fluency in any other language are skipped.
+OK_LANGUAGES = {"english"}
+OTHER_LANGUAGES = ["german", "french", "dutch", "spanish", "italian", "polish", "swedish", "danish", "norwegian",
+                   "finnish", "portuguese", "czech", "japanese", "mandarin", "cantonese", "korean", "arabic", "turkish", "russian"]
+# Skills the scout looks for in your CV and then in each job. Add any that are missing.
+SKILL_VOCAB = [
+    "python", "sql", "pandas", "numpy", "scikit-learn", "pytorch", "tensorflow", "keras", "machine learning",
+    "deep learning", "artificial intelligence", "generative ai", "llm", "nlp", "natural language processing",
+    "computer vision", "time series", "forecasting", "statistics", "regression", "data analysis", "data analytics",
+    "data visualisation", "data visualization", "power bi", "tableau", "excel", "dashboards", "etl", "data pipelines",
+    "data science", "big data", "spark", "aws", "azure", "gcp", "docker", "git", "github", "api", "rest",
+    "javascript", "typescript", "react", "next.js", "node", "html", "css", "tailwind", "supabase", "postgres",
+    "swift", "swiftui", "ios", "mobile", "erp", "netsuite", "sap", "dynamics", "crm", "salesforce",
+    "process improvement", "automation", "business analysis", "requirements", "stakeholder", "project management",
+    "agile", "scrum", "product", "ux", "finance", "fintech", "financial services", "accounting", "management accounting",
+    "risk", "banking", "investment", "portfolio", "trading", "economics", "cima", "mba", "strategy", "marketing",
+    "leadership", "operations", "supply chain", "logistics", "hackathon", "prototyping", "testing", "qa",
+]
+SKILL_LABELS = {"power bi": "Power BI", "next.js": "Next.js", "swiftui": "SwiftUI", "netsuite": "NetSuite", "pytorch": "PyTorch",
+                "tensorflow": "TensorFlow", "scikit-learn": "scikit-learn", "github": "GitHub", "javascript": "JavaScript",
+                "typescript": "TypeScript", "fintech": "FinTech", "llm": "LLM", "nlp": "NLP", "erp": "ERP", "cima": "CIMA",
+                "mba": "MBA", "sql": "SQL", "aws": "AWS", "gcp": "GCP", "ux": "UX", "qa": "QA", "ios": "iOS", "crm": "CRM",
+                "etl": "ETL", "sap": "SAP", "api": "API", "generative ai": "Generative AI"}
+
+
+def skill_label(s: str) -> str:
+    return SKILL_LABELS.get(s, s[:1].upper() + s[1:])
+
 # --- Event scout: Birmingham in person, or online/remote anywhere ---
 EVENT_NEARBY = ["birmingham", "solihull", "coventry", "wolverhampton", "west bromwich", "walsall", "dudley",
                 "west midlands", "warwick", "leamington", "lichfield", "redditch", "bromsgrove", "aston", "edgbaston"]
