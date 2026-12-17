@@ -2,12 +2,23 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 type Step = "password" | "code" | "enrol";
 
-// One generic message for every sign-in failure, so the form never tells an
-// attacker whether the email, the password or the code was wrong.
-const FAIL = "That didn't work. Check your details and try again.";
+// Says what went wrong without telling an attacker which of the email or the
+// password was wrong.
+function explain(e: unknown): string {
+  const err = e as { code?: string; name?: string; message?: string; status?: number };
+  const code = err?.code ?? "";
+  if (code === "invalid_credentials") return "Wrong email or password.";
+  if (code === "email_not_confirmed") return "Your user isn't confirmed yet. In Supabase, open Authentication > Users, then confirm the user (or delete it and add it again with Auto Confirm User ticked).";
+  if (code === "mfa_verification_failed" || code === "mfa_challenge_expired") return "That code didn't match. Wait for a fresh code and try again.";
+  if (code === "over_request_rate_limit" || code === "over_email_send_rate_limit" || err?.status === 429) return "Too many attempts. Wait a few minutes and try again.";
+  if (err?.name === "AuthRetryableFetchError" || err?.name === "TypeError" || err?.status === 0) return "Couldn't reach Supabase. Check that NEXT_PUBLIC_SUPABASE_URL is your project URL (https://<id>.supabase.co) and that Supabase isn't down.";
+  if (/invalid api key|no api key/i.test(err?.message ?? "")) return "Supabase rejected the publishable key. Check NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in Vercel, then redeploy.";
+  return `Sign-in failed${code ? ` (${code})` : ""}. Try again.`;
+}
 
 export function LoginForm({ configured }: { configured: boolean }) {
   const [step, setStep] = useState<Step>("password");
@@ -26,6 +37,18 @@ export function LoginForm({ configured }: { configured: boolean }) {
         <div className="a-mark"><span className="a-logo">SR</span>Admin</div>
         <h1>Not set up yet</h1>
         <p className="muted">The Supabase URL and publishable key are missing from this deployment&apos;s environment variables.</p>
+      </div>
+    );
+  }
+
+  // NEXT_PUBLIC_ values are baked in when Vercel builds the site, so keys added
+  // after the last build only arrive after a redeploy.
+  if (!supabaseUrl || !supabaseKey) {
+    return (
+      <div className="a-lock a-panel">
+        <div className="a-mark"><span className="a-logo">SR</span>Admin</div>
+        <h1>Redeploy needed</h1>
+        <p className="muted">This build doesn&apos;t include the Supabase settings. In Vercel, open Deployments, pick the latest one and choose Redeploy.</p>
       </div>
     );
   }
@@ -70,8 +93,8 @@ export function LoginForm({ configured }: { configured: boolean }) {
         if (error) throw error;
         done();
       }
-    } catch {
-      setErr(FAIL);
+    } catch (e) {
+      setErr(explain(e));
       setCode("");
     } finally {
       setBusy(false);
