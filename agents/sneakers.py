@@ -6,6 +6,7 @@ Sources:
 """
 from __future__ import annotations
 
+import html
 import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -95,6 +96,84 @@ def parse_date(month: str, day: str, year: str | None, posted: date) -> date | N
     return d
 
 
+IMG_RE = re.compile(r"<img[^>]+?(?:data-src|src)=[\"'](https://[^\"']+)[\"']", re.I)
+OG_RE = re.compile(r"<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"'](https://[^\"']+)[\"']|<meta[^>]+content=[\"'](https://[^\"']+)[\"'][^>]+property=[\"']og:image[\"']", re.I)
+
+
+def first_img(html_text: str) -> str | None:
+    """First real picture in a post (skips tracking pixels and avatars)."""
+    for m in IMG_RE.finditer(html_text or ""):
+        u = html.unescape(m.group(1))
+        if not re.search(r"gravatar|pixel|1x1|emoji|logo|avatar|\.gif", u, re.I):
+            return u
+    return None
+
+
+def og_image(url: str) -> str | None:
+    try:
+        text = http_get(url).text[:300000]
+    except Exception:  # noqa: BLE001
+        return None
+    m = OG_RE.search(text)
+    return html.unescape(m.group(1) or m.group(2)) if m else None
+
+
+def from_zellerfeld(run) -> list[dict]:
+    """Zellerfeld's own site: products with an open raffle or an upcoming drop countdown."""
+    try:
+        page = http_get(config.ZELLERFELD_URL).text.replace('\\"', '"')
+    except Exception as e:  # noqa: BLE001
+        run.warn(f"Zellerfeld: {e}")
+        return []
+    now = datetime.now(LONDON)
+    starts = [m.start() for m in re.finditer(r'\{"id":"gid://shopify/Product/\d+","handle":', page)]
+    seen, names, out = set(), set(), []
+    for i, st in enumerate(starts):
+        chunk = page[st: starts[i + 1] if i + 1 < len(starts) else st + 20000][:20000]
+        handle = re.search(r'"handle":"([^"]+)"', chunk)
+        title = re.search(r'"title":"([^"]+)"', chunk)
+        if not handle or not title or handle.group(1) in seen:
+            continue
+        seen.add(handle.group(1))
+        tags_m = re.search(r'"tags":\[([^\]]*)\]', chunk)
+        tags = tags_m.group(1) if tags_m else ""
+        if "do_not_sell" in tags:
+            continue
+        cd = re.search(r'"dropCountdown":"([^"]+)"', chunk)
+        drop_at = datetime.fromisoformat(cd.group(1).replace("Z", "+00:00")).astimezone(LONDON) if cd else None
+        raffle = "raffle-open" in tags
+        upcoming = drop_at is not None and drop_at > now
+        if not raffle and not upcoming:
+            continue
+        colour = re.search(r'"colorSwatches":\[\{"name":"([^"]+)"', chunk)
+        creator = re.search(r'"creator":\{"name":"([^"]+)"', chunk)
+        img = re.search(r'"featuredImage":\{"url":"(https://[^"]+)"', chunk)
+        maker = creator.group(1).title() if creator else ""
+        name = title.group(1).title()
+        if maker and maker.lower() != "zellerfeld":
+            name = f"{maker} x Zellerfeld {name}"
+        if colour:
+            name += f" '{colour.group(1)}'"
+        if name in names:
+            continue
+        names.add(name)
+        labels = set(re.findall(r'"label":"(USM [\d.]+)"', chunk))
+        sizes = {eu: (us in labels) for eu, us in config.ZELLERFELD_US_SIZES.items()} if labels else None
+        # Everything sold here is a Zellerfeld shoe, one of your brands.
+        brand, collab, fav = "Zellerfeld", bool(maker) and maker.lower() != "zellerfeld", True
+        url = f"https://www.zellerfeld.com/products/{handle.group(1)}"
+        when = now if raffle and not upcoming else drop_at
+        out.append({
+            "source_key": f"zellerfeld:{handle.group(1)}", "name": clean(name, 140), "brand": brand, "collab": collab,
+            "favourite": fav, "release_date": when.date().isoformat(),
+            "release_time": None if raffle and not upcoming else when.strftime("%H:%M"),
+            "price": None, "method": "raffle" if raffle else "fcfs", "sizes": sizes,
+            "retailers": [{"name": "Zellerfeld", "url": url, "method": "Raffle open now" if raffle else "Drop"}],
+            "image_url": img.group(1) if img else None, "source": "Zellerfeld", "url": url,
+        })
+    return out
+
+
 def from_feeds(run) -> list[dict]:
     out = []
     for source, url in config.SNEAKER_FEEDS:
@@ -123,11 +202,12 @@ def from_feeds(run) -> list[dict]:
             pm = PRICE_RE.search(text)
             low = text.lower()
             method = "raffle" if ("raffle" in low or "draw" in low) else "unknown"
-            img = None
+            img = first_img(body)
             for media in (e.get("media_content") or []) + (e.get("media_thumbnail") or []):
+                if img:
+                    break
                 if str(media.get("url", "")).startswith("https://"):
                     img = media["url"]
-                    break
             out.append({
                 "source_key": f"feed:{link}", "name": title, "brand": brand, "collab": collab, "favourite": fav,
                 "release_date": d.isoformat(), "release_time": None, "price": pm.group(1).replace(" ", "") if pm else None,
@@ -143,11 +223,24 @@ def main() -> None:
         lo, hi = t - timedelta(days=30), t + timedelta(days=180)
         nike = from_nike(run)
         feeds = from_feeds(run)
+        zf = from_zellerfeld(run)
         # Skip a feed post when Nike already lists the same shoe on the same day.
         nike_words = [(n["release_date"], words(n["name"])) for n in nike]
         feeds = [f for f in feeds if not any(d == f["release_date"] and len(w & words(f["name"])) >= 3 for d, w in nike_words)]
-        rows = {r["source_key"]: r for r in nike + feeds if lo.isoformat() <= r["release_date"] <= hi.isoformat()}
+        rows = {r["source_key"]: r for r in nike + zf + feeds if lo.isoformat() <= r["release_date"] <= hi.isoformat()}
         first_run = not db.select("sneaker_drops", "select=id&limit=1")
+
+        # Pictures: keep one found on an earlier run, else read the article's og:image
+        # (a few per run, your brands first) so the calendar can show the shoe.
+        known = {r["source_key"]: r["image_url"] for r in db.select("sneaker_drops", "select=source_key,image_url&image_url=not.is.null")}
+        budget = 25
+        for r in sorted(rows.values(), key=lambda r: (not r["favourite"], r["release_date"])):
+            if r["image_url"]:
+                continue
+            r["image_url"] = known.get(r["source_key"])
+            if not r["image_url"] and r.get("url") and budget > 0:
+                budget -= 1
+                r["image_url"] = og_image(r["url"])
         if rows:
             for r in rows.values():
                 r["updated_at"] = datetime.now(LONDON).isoformat()

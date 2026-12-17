@@ -116,8 +116,10 @@
 .adm .a-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .adm .a-legend i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
 .adm .a-detail { padding: 20px; position: sticky; top: 86px; }
-.adm .a-detail .shoe { height: 170px; border-radius: 12px; background: linear-gradient(160deg, #1a2236, #0d111b); display: grid; place-items: center; margin-bottom: 14px; overflow: hidden; }
-.adm .a-detail .shoe img { width: 100%; height: 100%; object-fit: cover; }
+.adm .a-detail .shoe { height: 200px; border-radius: 12px; background: radial-gradient(ellipse at 50% 60%, #f4f6fb, #d9dfea); display: grid; place-items: center; margin-bottom: 14px; overflow: hidden; }
+.adm .a-detail .shoe img { width: 100%; height: 100%; object-fit: contain; padding: 10px; }
+.adm .a-detail .shoe.none { background: linear-gradient(160deg, #1a2236, #0d111b); }
+.adm .a-up .thumb { width: 56px; height: 44px; flex: none; border-radius: 8px; background: #e9edf4; object-fit: contain; padding: 3px; }
 .adm .a-detail h3 { margin: 0; font-size: 1.2rem; letter-spacing: -.02em; line-height: 1.2; }
 .adm .a-detail .when { font: 500 13px var(--mono); color: var(--cool); margin: 6px 0 12px; }
 .adm .a-sizes { display: flex; gap: 8px; margin: 12px 0; }

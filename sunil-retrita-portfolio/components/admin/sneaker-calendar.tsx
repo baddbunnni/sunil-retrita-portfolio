@@ -86,9 +86,9 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
         <aside className="a-detail a-panel" aria-live="polite">
           {chosen ? (
             <>
-              <div className="shoe">
+              <div className={`shoe${safeUrl(chosen.image_url) ? "" : " none"}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {safeUrl(chosen.image_url) ? <img src={safeUrl(chosen.image_url)} alt="" referrerPolicy="no-referrer" /> : <span className="muted">No picture yet</span>}
+                {safeUrl(chosen.image_url) ? <img key={chosen.id} src={safeUrl(chosen.image_url)} alt={chosen.name} referrerPolicy="no-referrer" loading="lazy" /> : <span className="muted">No picture yet</span>}
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
                 <span className="a-tag">{chosen.brand}</span>
@@ -140,6 +140,8 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
               const sz = x.sizes ? (x.sizes["42"] && x.sizes["42.5"] ? "42 + 42.5" : x.sizes["42"] ? "42 only" : x.sizes["42.5"] ? "42.5 only" : "no size") : "size not known";
               return (
                 <button key={x.id} type="button" className="a-up" onClick={() => pick(x)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {safeUrl(x.image_url) && <img className="thumb" src={safeUrl(x.image_url)} alt="" referrerPolicy="no-referrer" loading="lazy" />}
                   <div className="d">{d.getDate()}<small>{d.toLocaleDateString("en-GB", { month: "short" })}</small></div>
                   <div><b>{x.name}</b><span>{isRaffle(x) ? "Raffle · " : ""}{sz}</span></div>
                 </button>
