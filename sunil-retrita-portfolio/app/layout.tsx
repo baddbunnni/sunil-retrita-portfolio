@@ -6,6 +6,7 @@ import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { CommandPalette } from "@/components/command-palette";
 import { introPrePaintScript } from "@/lib/intro";
+import { SiteOnly } from "@/components/site-only";
 
 const description = "Business Solutions Technician and MSc Artificial Intelligence student building software, data and AI tools for real business problems.";
 
@@ -37,10 +38,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <a href="#main" className="skip-link">Skip to content</a>
-        <Navbar />
+        <SiteOnly><Navbar /></SiteOnly>
         <main id="main">{children}</main>
-        <Footer />
-        <CommandPalette />
+        <SiteOnly>
+          <Footer />
+          <CommandPalette />
+        </SiteOnly>
       </body>
     </html>
   );
