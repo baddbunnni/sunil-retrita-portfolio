@@ -11,6 +11,7 @@ Small Python scripts that fill the private dashboard at `/admin`. They run on Gi
 | Job scout | `jobs.py` | daily 06:30 | Remotive, Arbeitnow, Adzuna (optional key) |
 | Event scout | `events.py` | daily 05:50 | Devpost, MLH, a list of Meetup group pages (edit `MEETUP_GROUPS` in config.py) |
 | GitHub coach | `github_coach.py` | Mondays 08:15 | GitHub REST API, public data only |
+| Travel agent | `travel.py` | daily 07:10 and 19:10 | Travelpayouts (Aviasales) Data API, free partner token |
 | Chief of Staff | `chief_of_staff.py` | daily 07:00 | the other agents' results |
 
 Brands, sizes, feeds and keywords are in `config.py`.
@@ -28,6 +29,10 @@ Brands, sizes, feeds and keywords are in `config.py`.
    Actions: Read and write and nothing else. Add it in Vercel as `GH_DISPATCH_TOKEN` (not public:
    no `NEXT_PUBLIC_` prefix) and redeploy. Only a signed-in, authenticator-verified admin can use it,
    and it starts at most one manual run at a time.
+6. Optional, for the travel agent: sign up free at travelpayouts.com, copy the API token from
+   your profile (Tools > API) and add it as the GitHub secret `TRAVELPAYOUTS_TOKEN`. Set your price
+   cap, dates and destinations in the dashboard under Settings > Travel. Its prices are fares
+   other travellers found recently, so always check the live price before booking.
 
 ## Run one locally
 
