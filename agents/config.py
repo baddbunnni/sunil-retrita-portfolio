@@ -17,7 +17,6 @@ COLLAB_PARTNERS = ["nike", "off-white", "off white", "virgil abloh", "bape", "a 
 
 SNEAKER_FEEDS = [
     ("Sneaker News", "https://sneakernews.com/feed/"),
-    ("Nice Kicks", "https://www.nicekicks.com/feed/"),
     ("Hypebeast", "https://hypebeast.com/footwear/feed"),
 ]
 # Zellerfeld's homepage lists its open raffles and drop countdowns.
@@ -35,6 +34,11 @@ NIKE_UK_SIZES = {"42": "7.5", "42.5": "8"}
 SNEAKERNEWS_CALENDAR = ("https://sneakernews.com/wp-admin/admin-ajax.php?action=release_date_load_more"
                         "&nextpage={page}&category_name=sneaker-release&start_from=0&page_id=225762&last_month_box=&type=undefined")
 SNEAKERNEWS_PAGES = 12
+# Nice Kicks' release calendar (robots.txt allows it; its /feed is off-limits, so no RSS from there).
+NICEKICKS_CALENDAR = "https://www.nicekicks.com/sneaker-release-dates/"
+NICEKICKS_PAGES = 4
+# Sneaker Files' release-date page (one long page, robots.txt allows it).
+SNEAKERFILES_CALENDAR = "https://www.sneakerfiles.com/release-dates/"
 
 # ---------------------------------------------------------------- news
 NEWS_FEEDS = [
