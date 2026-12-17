@@ -14,6 +14,7 @@ import sys
 import traceback
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 import requests
 
@@ -47,7 +48,9 @@ def clean(text: str | None, limit: int = 280) -> str:
 
 class DB:
     def __init__(self) -> None:
-        url = os.environ.get("SUPABASE_URL", "").rstrip("/")
+        raw = os.environ.get("SUPABASE_URL", "").strip()
+        parts = urlsplit(raw)
+        url = f"{parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else ""  # drop any /rest/v1 path
         key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
         if not url or not key:
             sys.exit("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set (GitHub secrets).")
