@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // token limited to this repository with Actions: read and write only).
 const REPO = process.env.GH_DISPATCH_REPO || "baddbunnni/sunil-retrita-portfolio";
 const WORKFLOW = "agents.yml";
-const AGENTS = new Set(["all", "sneakers", "news", "trends", "jobs", "chief_of_staff"]);
+const AGENTS = new Set(["all", "sneakers", "news", "trends", "jobs", "events", "github_coach", "chief_of_staff"]);
 
 const reply = (body: Record<string, unknown>, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });

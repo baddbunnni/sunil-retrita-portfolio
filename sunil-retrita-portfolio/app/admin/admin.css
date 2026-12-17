@@ -229,7 +229,7 @@
 .adm .vo-bubble { position: absolute; left: 50%; bottom: 104%; transform: translateX(-50%); white-space: nowrap; padding: 3px 6px; background: #f8fafc; color: #0b1020; border: 2px solid #0b1020; z-index: 7; }
 .adm .vo-bubble::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -3px; border: 3px solid transparent; border-top-color: #0b1020; }
 .adm .vo-bubble.bad { background: #ff6b81; color: #fff; }
-.adm .vo-hot { position: absolute; width: 20%; height: 22%; z-index: 8; border-radius: 6px; outline-offset: 2px; }
+.adm .vo-hot { position: absolute; width: 18.8%; height: 22%; z-index: 8; border-radius: 6px; outline-offset: 2px; }
 .adm .vo-hot.chief { width: 22%; }
 .adm .vo-hot:hover, .adm .vo-hot:focus-visible { background: rgba(139,226,255,.06); box-shadow: inset 0 0 0 2px rgba(139,226,255,.35); }
 .adm .vo-tip { display: none; position: absolute; left: 0; top: calc(100% + 6px); width: min(280px, 60vw); flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: #0b1020; border: 1px solid var(--line-strong); color: var(--text); font: 400 .82rem/1.45 var(--sans); box-shadow: 0 14px 40px rgba(0,0,0,.5); }
@@ -241,3 +241,13 @@
 @media (prefers-reduced-motion: reduce) {
   .adm .vo-person, .adm .vo-person * , .adm .vo-mon i { animation: none !important; transition: none !important; }
 }
+
+/* events + github coach */
+.adm .a-date { width: 64px; height: 64px; border-radius: 14px; display: grid; place-content: center; text-align: center; background: var(--accent-soft); border: 1px solid var(--line); }
+.adm .a-date b { font: 700 22px/1 var(--mono); }
+.adm .a-date span { font: 500 11px var(--mono); text-transform: uppercase; color: var(--muted); }
+.adm .a-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.adm .a-stat { padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.adm .a-stat b { font-size: 28px; }
+.adm .a-stat .up { color: var(--up); font-size: .82rem; }
+.adm .a-stat .down { color: var(--down); font-size: .82rem; }

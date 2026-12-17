@@ -9,13 +9,15 @@ Small Python scripts that fill the private dashboard at `/admin`. They run on Gi
 | AI news scout | `news.py` | every 4 hours | AI feeds from TechCrunch, The Verge, MIT Technology Review, Ars Technica, Hugging Face, Google, OpenAI |
 | AI trend scout | `trends.py` | Mondays 08:00 | GitHub search, Hacker News |
 | Job scout | `jobs.py` | daily 06:30 | Remotive, Arbeitnow, Adzuna (optional key) |
+| Event scout | `events.py` | daily 05:50 | Devpost, MLH, a list of Meetup group pages (edit `MEETUP_GROUPS` in config.py) |
+| GitHub coach | `github_coach.py` | Mondays 08:15 | GitHub REST API, public data only |
 | Chief of Staff | `chief_of_staff.py` | daily 07:00 | the other agents' results |
 
 Brands, sizes, feeds and keywords are in `config.py`.
 
 ## One-time setup
 
-1. Supabase > SQL Editor: paste `schema.sql` and run it.
+1. Supabase > SQL Editor: paste `schema.sql` and run it, then each file in `migrations/` in order.
 2. GitHub > Settings > Secrets and variables > Actions: add `SUPABASE_URL` and
    `SUPABASE_SERVICE_ROLE_KEY` (the secret key). Optional: `NTFY_TOPIC`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`.
 3. Vercel > Project > Settings > Environment Variables: add `NEXT_PUBLIC_SUPABASE_URL` and

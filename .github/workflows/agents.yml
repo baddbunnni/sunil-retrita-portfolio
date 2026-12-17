@@ -15,12 +15,14 @@ on:
     - cron: "15 */3 * * *"   # sneaker drops
     - cron: "40 */4 * * *"   # AI news scout
     - cron: "0 8 * * 1"      # AI trend scout
+    - cron: "50 5 * * *"     # event scout
+    - cron: "15 8 * * 1"     # GitHub coach
   workflow_dispatch:
     inputs:
       agent:
         description: Which agent to run
         type: choice
-        options: [all, sneakers, news, trends, jobs, chief_of_staff]
+        options: [all, sneakers, news, trends, jobs, events, github_coach, chief_of_staff]
         default: all
 
 permissions:
@@ -46,7 +48,9 @@ jobs:
             "15 */3 * * *") list="sneakers" ;;
             "40 */4 * * *") list="news" ;;
             "0 8 * * 1") list="trends" ;;
-            *) if [ "$CHOICE" = "all" ]; then list="sneakers news trends jobs chief_of_staff"; else list="$CHOICE"; fi ;;
+            "50 5 * * *") list="events" ;;
+            "15 8 * * 1") list="github_coach" ;;
+            *) if [ "$CHOICE" = "all" ]; then list="sneakers news trends jobs events github_coach chief_of_staff"; else list="$CHOICE"; fi ;;
           esac
           echo "list=$list" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
@@ -72,7 +76,7 @@ jobs:
         run: |
           status=0
           for a in $LIST; do
-            case "$a" in sneakers|news|trends|jobs|chief_of_staff) ;; *) echo "unknown agent $a"; exit 1 ;; esac
+            case "$a" in sneakers|news|trends|jobs|events|github_coach|chief_of_staff) ;; *) echo "unknown agent $a"; exit 1 ;; esac
             echo "::group::$a"
             python "$a.py" || status=1
             echo "::endgroup::"
