@@ -9,29 +9,57 @@ Sources (all free):
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime, timezone
 
 import config
 from common import DB, agent_run, clean, http_get
+from cv import load_cv
 
 
-def score(title: str, text: str, location: str) -> tuple[int, list[str]]:
+GERMAN_WORDS = {"und", "die", "der", "das", "wir", "sie", "mit", "für", "ist", "eine", "ein", "auf", "bei", "von", "zu", "unsere", "deine", "ihre"}
+LEVELS = r"(fluent|fluency|native|proficient|proficiency|business[- ]level|excellent|very good|good|strong|advanced|working knowledge)"
+
+
+def needs_other_language(title: str, text: str) -> str | None:
+    """Name of a non-English language the role needs, or None."""
+    t = f" {title} {text} ".lower()
+    if re.search(r"\((m/w/d|w/m/d|m/f/d|f/m/d|all genders)\)", t):
+        return "German"
+    words = re.findall(r"[a-zäöüß]+", t)
+    if words and sum(w in GERMAN_WORDS for w in words) / len(words) > 0.04:
+        return "German"
+    for lang in config.OTHER_LANGUAGES:
+        if lang in config.OK_LANGUAGES:
+            continue
+        if re.search(rf"{LEVELS}[^.]{{0,40}}\b{lang}\b", t) or re.search(rf"\b{lang}\b[^.]{{0,30}}\b(required|essential|mandatory|must|is a must|c1|c2|b2|native|fluent)\b", t):
+            return lang.title()
+    return None
+
+
+def score(title: str, text: str, location: str, cv_skills: list[str]) -> tuple[int, list[str]]:
     blob = f" {title} {title} {text} ".lower()
-    pts, why = 30, []
-    for kw, p in config.JOB_SKILLS.items():
-        if kw in blob:
-            pts += p
-            if len(why) < 3:
-                why.append(kw.strip().title() if len(kw) > 3 else kw.strip().upper())
+    has = lambda kw: re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", blob)  # noqa: E731
+    reasons = []
+    if cv_skills:
+        hits = [s for s in cv_skills if has(s)]
+        pts = 25 + min(55, 7 * len(hits))
+        if hits:
+            reasons.append("Matches your CV: " + ", ".join(config.skill_label(h) for h in hits[:4]))
+    else:
+        pts, why = 30, []
+        for kw, p in config.JOB_SKILLS.items():
+            if kw in blob:
+                pts += p
+                why.append(kw.strip().title())
+        if why:
+            reasons.append("Matches " + ", ".join(why[:3]))
     for kw, p in config.JOB_PENALTIES.items():
         if kw in f" {title.lower()} ":
             pts += p
     loc = location.lower()
     place = max((p for kw, p in config.JOB_PLACES.items() if kw in loc), default=0)
     pts += place
-    reasons = []
-    if why:
-        reasons.append("Matches " + ", ".join(why))
     if place >= 10:
         reasons.append(f"Location: {location}")
     return max(0, min(99, pts)), reasons
@@ -100,13 +128,18 @@ def adzuna(run) -> list[dict]:
 def main() -> None:
     db = DB()
     with agent_run(db, "jobs") as run:
+        _, cv_skills = load_cv(db)
         found = remotive(run) + arbeitnow(run) + adzuna(run)
-        rows = {}
+        rows, skipped_lang = {}, 0
         for j in found:
             if not j["url"].startswith("https://") or not j["title"]:
                 continue
             title = clean(j["title"], 160)
-            s, reasons = score(title, clean(j.pop("text"), 4000), j["location"] or "")
+            text = clean(j.pop("text"), 6000)
+            if needs_other_language(title, text):
+                skipped_lang += 1
+                continue
+            s, reasons = score(title, text, j["location"] or "", cv_skills)
             if s < config.JOB_MIN_SCORE:
                 continue
             rows[j["url"]] = {**j, "title": title, "score": s, "reasons": reasons, "tags": []}
@@ -114,7 +147,10 @@ def main() -> None:
             db.upsert("job_items", list(rows.values()), "url")
         top = max((r["score"] for r in rows.values()), default=0)
         run.items = len(rows)
-        run.summary = f"{len(rows)} matches from {len(found)} roles checked" + (f"; best match scores {top}." if rows else ".")
+        basis = "your CV" if cv_skills else "default keywords (upload your CV in Settings)"
+        run.summary = (f"{len(rows)} matches from {len(found)} roles, scored on {basis}"
+                       + (f"; {skipped_lang} skipped for needing another language" if skipped_lang else "")
+                       + (f"; best match {top}." if rows else "."))
 
 
 if __name__ == "__main__":
