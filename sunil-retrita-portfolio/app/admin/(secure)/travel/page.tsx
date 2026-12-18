@@ -7,6 +7,18 @@ const fmt = (iso: string | null, opts: Intl.DateTimeFormatOptions) => (iso ? new
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", timeZone: "Europe/London" });
 const flag = (cc: string | null) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "");
 
+// Open the same route and dates on Google Flights or Skyscanner to see the live price (just links, no scraping).
+const ymd = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(iso));
+function googleUrl(d: TravelDeal) {
+  const q = `Flights from BHX to ${d.destination} on ${ymd(d.depart_at)}${d.return_at ? ` through ${ymd(d.return_at)}` : ""} for 2 adults`;
+  return `https://www.google.com/travel/flights?hl=en-GB&curr=GBP&q=${encodeURIComponent(q)}`;
+}
+function skyscannerUrl(d: TravelDeal) {
+  const short = (iso: string) => ymd(iso).slice(2).replaceAll("-", "");
+  const back = d.return_at ? `${short(d.return_at)}/` : "";
+  return `https://www.skyscanner.net/transport/flights/bhx/${d.destination.toLowerCase()}/${short(d.depart_at)}/${back}?adultsv2=2&currency=GBP`;
+}
+
 function kind(d: TravelDeal) {
   if (!d.nights) return "Day trip";
   const out = day(d.depart_at);
@@ -48,7 +60,11 @@ export default async function TravelPage() {
             <span className="a-tag">£{Math.round(d.price * 2)} for two</span>
           </div>
         </div>
-        {link && <a className="a-btn" href={link} target="_blank" rel="noopener noreferrer">Check price</a>}
+        <div className="a-trip-links">
+          <a className="a-btn primary" href={googleUrl(d)} target="_blank" rel="noopener noreferrer">Google Flights</a>
+          <a className="a-btn" href={skyscannerUrl(d)} target="_blank" rel="noopener noreferrer">Skyscanner</a>
+          {link && <a className="a-btn" href={link} target="_blank" rel="noopener noreferrer">Aviasales</a>}
+        </div>
       </article>
     );
   };
@@ -72,7 +88,7 @@ export default async function TravelPage() {
         <Link href="/admin/settings#travel">Change these</Link>.
       </p>
       <p className="muted" style={{ fontSize: ".88rem", marginTop: -6 }}>
-        Prices are fares other travellers found in the last few days, so they can change. Always check the live price and baggage rules before you book. Times are UK time.
+        Prices are fares other travellers found in the last few days, so they can change. The Google Flights and Skyscanner buttons open that exact route and dates for two people, so you can check the live price and baggage rules before you book. Times are UK time.
       </p>
       {deals.length ? (
         <>
