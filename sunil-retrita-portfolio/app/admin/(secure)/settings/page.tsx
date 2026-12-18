@@ -1,18 +1,24 @@
 import { AGENTS } from "@/lib/admin/agents";
 import { getAdmin } from "@/lib/supabase/server";
 import { CvCard } from "@/components/admin/cv-card";
+import { TravelPrefsCard } from "@/components/admin/travel-prefs";
+import type { TravelPrefs } from "@/lib/admin/types";
 
 export default async function SettingsPage() {
   const { supabase } = await getAdmin();
-  const { data } = await supabase.from("profile").select("skills,updated_at").eq("id", 1).maybeSingle();
+  const [{ data }, { data: travel }] = await Promise.all([
+    supabase.from("profile").select("skills,updated_at").eq("id", 1).maybeSingle(),
+    supabase.from("travel_prefs").select("*").eq("id", 1).maybeSingle()
+  ]);
   const labels: Record<string, string> = { "power bi": "Power BI", sql: "SQL", erp: "ERP", mba: "MBA", cima: "CIMA", swiftui: "SwiftUI", netsuite: "NetSuite", llm: "LLM", nlp: "NLP", fintech: "FinTech", ios: "iOS", aws: "AWS" };
   const skills = ((data?.skills as string[] | undefined) ?? []).map((s) => labels[s] ?? s.charAt(0).toUpperCase() + s.slice(1));
   return (
     <>
       <h1 className="a-title">Settings</h1>
-      <p className="a-sub">What each agent watches and when it runs. These live in the agents&apos; config file in the repository, so changing one is a small code change.</p>
+      <p className="a-sub">What each agent watches and when it runs. Your CV and travel settings save straight to your private database; the rest live in the agents&apos; config file in the repository.</p>
       <div className="a-prefs">
         <CvCard skills={skills} readAt={(data?.updated_at as string | undefined) ?? null} />
+        <TravelPrefsCard initial={(travel as TravelPrefs | null) ?? null} />
         <section className="a-panel">
           <h3>Sneaker agent</h3>
           <div className="line"><span>Sizes</span><span className="mono">EU 42 · 42.5</span></div>

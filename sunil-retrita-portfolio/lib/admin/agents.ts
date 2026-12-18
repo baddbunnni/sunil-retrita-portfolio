@@ -7,7 +7,8 @@ export const AGENTS = [
   { id: "trends", name: "AI trend scout", href: "/admin/trends", every: "Mondays 08:00", staleHours: 24 * 8, desc: "Tracks which AI topics are rising or cooling week to week." },
   { id: "jobs", name: "Job scout", href: "/admin/jobs", every: "Daily 06:30", staleHours: 26, desc: "Searches Birmingham, UK hybrid and remote roles and scores each one against your skills." },
   { id: "events", name: "Event scout", href: "/admin/events", every: "Daily 05:50", staleHours: 26, desc: "Finds hackathons and tech meetups in Birmingham or online, from Devpost, MLH and Meetup, and scores how well each fits you." },
-  { id: "github", name: "GitHub coach", href: "/admin/github", every: "Mondays 08:15", staleHours: 24 * 8, desc: "Looks over your public GitHub each week and gives a few concrete nudges: activity, profile, READMEs and repos worth adding to your portfolio." }
+  { id: "github", name: "GitHub coach", href: "/admin/github", every: "Mondays 08:15", staleHours: 24 * 8, desc: "Looks over your public GitHub each week and gives a few concrete nudges: activity, profile, READMEs and repos worth adding to your portfolio." },
+  { id: "travel", name: "Travel agent", href: "/admin/travel", every: "Daily 07:10, 19:10", staleHours: 14, desc: "Hunts for cheap return flights from Birmingham to anywhere in Europe, for day trips and weekends away, using the price cap, dates and places in your settings." }
 ] as const;
 
 export const NAV = [
@@ -18,6 +19,7 @@ export const NAV = [
   { href: "/admin/jobs", label: "Job scout", icon: "job" },
   { href: "/admin/events", label: "Events", icon: "calendar" },
   { href: "/admin/github", label: "GitHub coach", icon: "code" },
+  { href: "/admin/travel", label: "Travel deals", icon: "plane" },
   { href: "/admin/settings", label: "Settings", icon: "cog" }
 ] as const;
 

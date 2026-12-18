@@ -151,3 +151,21 @@ GITHUB_USER = "baddbunnni"
 PORTFOLIO_REPO = "baddbunnni/sunil-retrita-portfolio"
 PORTFOLIO_PROJECTS_PATH = "sunil-retrita-portfolio/lib/projects.ts"
 GITHUB_STALE_DAYS = 120
+
+# --- Travel agent: cheap return flights from Birmingham within Europe ---
+# Prices come from the Travelpayouts (Aviasales) Data API: free for partners, needs
+# TRAVELPAYOUTS_TOKEN as a GitHub secret. They are fares other travellers found in the last
+# few days, so always check the live price before booking.
+TRAVEL_ORIGIN = "BHX"
+TRAVEL_API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
+TRAVEL_CITIES = "https://api.travelpayouts.com/data/en/cities.json"
+TRAVEL_AIRPORTS = "https://api.travelpayouts.com/data/en/airports.json"
+TRAVEL_AIRLINES = "https://api.travelpayouts.com/data/en/airlines.json"
+TRAVEL_DEFAULTS = {"max_price": 100, "min_nights": 0, "max_nights": 4, "direct_only": False, "days_ahead": 90}
+TRAVEL_MARKET = "uk"
+EUROPE = {
+    "AL", "AD", "AT", "BA", "BE", "BG", "CH", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FO", "FR", "GB", "GI", "GR",
+    "HR", "HU", "IE", "IS", "IT", "LI", "LT", "LU", "LV", "MC", "MD", "ME", "MK", "MT", "NL", "NO", "PL", "PT", "RO",
+    "RS", "SE", "SI", "SK", "SM", "VA", "XK",
+}
+TRAVEL_ALERT_PRICE = 50
