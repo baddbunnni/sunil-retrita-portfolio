@@ -6,7 +6,7 @@ import type { Job } from "@/lib/admin/types";
 export default async function JobsPage() {
   const { supabase } = await getAdmin();
   const since = new Date(Date.now() - 21 * 864e5).toISOString();
-  const { data } = await supabase.from("job_items").select("*").gte("created_at", since).gte("score", 40).order("score", { ascending: false }).limit(50);
+  const { data } = await supabase.from("job_items").select("*").gte("created_at", since).gte("score", 40).order("score", { ascending: false }).limit(100);
   const jobs = (data ?? []) as Job[];
   const now = Date.now();
   return (

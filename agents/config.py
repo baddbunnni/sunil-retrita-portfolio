@@ -89,6 +89,19 @@ JOB_SKILLS = {  # keyword -> points
 JOB_PENALTIES = {"senior": -15, "staff ": -20, "principal": -25, "head of": -25, "director": -30, "10+ years": -20, "lead ": -10}
 JOB_PLACES = {"birmingham": 20, "west midlands": 15, "remote": 10, "united kingdom": 10, "uk": 8, "london": 4, "hybrid": 4}
 JOB_MIN_SCORE = 40
+# Reed (UK) searches, near Birmingham. Needs the free REED_API_KEY secret.
+JOB_REED_SEARCHES = ["data analyst", "machine learning", "artificial intelligence", "python developer", "fintech", "graduate data"]
+JOB_REED_DISTANCE = 30  # miles from Birmingham
+# Company career pages that publish an open job-board API (Greenhouse, Lever, Ashby). Only UK or
+# remote roles are kept. Add a company with its board name from its careers page URL.
+JOB_COMPANIES = {
+    "greenhouse": {"monzo": "Monzo", "gocardless": "GoCardless", "tide": "Tide", "cleo": "Cleo", "deliveroo": "Deliveroo",
+                   "anthropic": "Anthropic", "stabilityai": "Stability AI"},
+    "lever": {"zopa": "Zopa", "palantir": "Palantir"},
+    "ashby": {"faculty": "Faculty", "synthesia": "Synthesia", "elevenlabs": "ElevenLabs", "wayve": "Wayve", "oaknorth": "OakNorth",
+              "multiverse": "Multiverse", "marshmallow": "Marshmallow", "paddle": "Paddle", "primer": "Primer", "snyk": "Snyk",
+              "cohere": "Cohere", "openai": "OpenAI", "n8n": "n8n", "lovable": "Lovable", "granola": "Granola"},
+}
 
 # ---------------------------------------------------------------- CV matching
 # Languages you can work in. Roles that need fluency in any other language are skipped.
