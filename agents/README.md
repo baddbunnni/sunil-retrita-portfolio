@@ -8,7 +8,7 @@ Small Python scripts that fill the private dashboard at `/admin`. They run on Gi
 | Sneaker drops | `sneakers.py` | every 3 hours | Nike SNKRS GB launch calendar, release calendars from Sneaker News, Nice Kicks and Sneaker Files, Zellerfeld raffles and drops, Sneaker News / Hypebeast posts |
 | AI news scout | `news.py` | every 4 hours | AI feeds from TechCrunch, The Verge, MIT Technology Review, Ars Technica, Hugging Face, Google, OpenAI |
 | AI trend scout | `trends.py` | Mondays 08:00 | GitHub search, Hacker News |
-| Job scout | `jobs.py` | daily 06:30 | Remotive, Arbeitnow, Adzuna (optional key) |
+| Job scout | `jobs.py` | daily 06:30 | Company careers pages with open APIs (Greenhouse, Lever, Ashby: edit `JOB_COMPANIES`), Reed and Adzuna (optional free keys), Remotive, Jobicy, Himalayas, Remote OK, Arbeitnow |
 | Event scout | `events.py` | daily 05:50 | Devpost, MLH, a list of Meetup group pages (edit `MEETUP_GROUPS` in config.py) |
 | GitHub coach | `github_coach.py` | Mondays 08:15 | GitHub REST API, public data only |
 | Travel agent | `travel.py` | daily 07:10 and 19:10 | Travelpayouts (Aviasales) Data API, free partner token |
@@ -20,7 +20,8 @@ Brands, sizes, feeds and keywords are in `config.py`.
 
 1. Supabase > SQL Editor: paste `schema.sql` and run it, then each file in `migrations/` in order.
 2. GitHub > Settings > Secrets and variables > Actions: add `SUPABASE_URL` and
-   `SUPABASE_SERVICE_ROLE_KEY` (the secret key). Optional: `NTFY_TOPIC`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`.
+   `SUPABASE_SERVICE_ROLE_KEY` (the secret key). Optional: `NTFY_TOPIC`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `REED_API_KEY`
+   (free from reed.co.uk/developers/jobseeker).
 3. Vercel > Project > Settings > Environment Variables: add `NEXT_PUBLIC_SUPABASE_URL` and
    `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (the publishable/anon key, never the secret key).
 4. GitHub > Actions > Dashboard agents > Run workflow, with `all`, to fill the dashboard straight away.
