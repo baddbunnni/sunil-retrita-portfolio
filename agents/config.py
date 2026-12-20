@@ -84,11 +84,24 @@ JOB_SKILLS = {  # keyword -> points
     "python": 12, "machine learning": 12, "artificial intelligence": 10, " ai ": 8, "llm": 8,
     "data analyst": 10, "data scientist": 10, "analytics": 6, "sql": 6, "forecast": 8,
     "fintech": 12, "finance": 6, "financial services": 8, "power bi": 4, "dashboard": 4,
-    "swift": 4, "ios": 3, "erp": 5, "solutions": 5, "graduate": 8, "junior": 8, "entry level": 8,
+    "swift": 4, "ios": 3, "erp": 5, "solutions": 5, "acumatica": 6, "it support": 5, "reporting": 4,
 }
 JOB_PENALTIES = {"senior": -15, "staff ": -20, "principal": -25, "head of": -25, "director": -30, "10+ years": -20, "lead ": -10}
 JOB_PLACES = {"birmingham": 20, "west midlands": 15, "remote": 10, "united kingdom": 10, "uk": 8, "london": 4, "hybrid": 4}
-JOB_MIN_SCORE = 40
+JOB_MIN_SCORE = 55
+# A role's title must name one of these kinds of work, or it loses points: this keeps out
+# roles that only mention Python or AI somewhere in the description.
+JOB_TITLE_WORDS = [
+    "data", "analyst", "analytics", "insight", "reporting", "report", "bi", "business intelligence", "ai", "artificial intelligence",
+    "machine learning", "ml", "python", "developer", "software", "engineer", "automation", "systems", "system", "it",
+    "support", "technical", "erp", "acumatica", "crm", "application", "solutions", "product", "fintech", "finance systems",
+    "digital", "technology", "power bi", "sql", "database", "research", "graduate", "junior", "trainee", "intern", "placement",
+]
+JOB_LEVEL_BONUS = {"graduate": 12, "junior": 10, "entry level": 10, "entry-level": 10, "trainee": 10, "associate": 5,
+                   "intern": 6, "internship": 6, "placement": 6, "apprentice": 4}
+JOB_YEARS_LIMIT = 4
+JOB_GENERIC_WORDS = {"and", "the", "for", "with", "role", "remote", "hybrid", "london", "birmingham", "senior", "junior", "graduate",
+                     "data", "analyst", "engineer", "developer", "manager", "uk", "team", "lead", "associate", "contract", "permanent"}  # roles asking for more years of experience than this lose points
 # Reed (UK) searches, near Birmingham. Needs the free REED_API_KEY secret.
 JOB_REED_SEARCHES = ["data analyst", "machine learning", "artificial intelligence", "python developer", "fintech", "graduate data"]
 JOB_REED_DISTANCE = 30  # miles from Birmingham
@@ -116,7 +129,7 @@ SKILL_VOCAB = [
     "data visualisation", "data visualization", "power bi", "tableau", "excel", "dashboards", "etl", "data pipelines",
     "data science", "big data", "spark", "aws", "azure", "gcp", "docker", "git", "github", "api", "rest",
     "javascript", "typescript", "react", "next.js", "node", "html", "css", "tailwind", "supabase", "postgres",
-    "swift", "swiftui", "ios", "mobile", "erp", "netsuite", "sap", "dynamics", "crm", "salesforce",
+    "swift", "swiftui", "ios", "mobile", "erp", "netsuite", "sap", "acumatica", "system administration", "it support", "technical support", "reporting", "dynamics", "crm", "salesforce",
     "process improvement", "automation", "business analysis", "requirements", "stakeholder", "project management",
     "agile", "scrum", "product", "ux", "finance", "fintech", "financial services", "accounting", "management accounting",
     "risk", "banking", "investment", "portfolio", "trading", "economics", "cima", "mba", "strategy", "marketing",
@@ -126,7 +139,7 @@ SKILL_LABELS = {"power bi": "Power BI", "next.js": "Next.js", "swiftui": "SwiftU
                 "tensorflow": "TensorFlow", "scikit-learn": "scikit-learn", "github": "GitHub", "javascript": "JavaScript",
                 "typescript": "TypeScript", "fintech": "FinTech", "llm": "LLM", "nlp": "NLP", "erp": "ERP", "cima": "CIMA",
                 "mba": "MBA", "sql": "SQL", "aws": "AWS", "gcp": "GCP", "ux": "UX", "qa": "QA", "ios": "iOS", "crm": "CRM",
-                "etl": "ETL", "sap": "SAP", "api": "API", "generative ai": "Generative AI"}
+                "etl": "ETL", "acumatica": "Acumatica", "it support": "IT support", "sap": "SAP", "api": "API", "generative ai": "Generative AI"}
 
 
 def skill_label(s: str) -> str:

@@ -16,6 +16,7 @@ import os
 import re
 import time
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 import config
 from common import DB, agent_run, clean, http_get
@@ -42,32 +43,92 @@ def needs_other_language(title: str, text: str) -> str | None:
     return None
 
 
-def score(title: str, text: str, location: str, cv_skills: list[str]) -> tuple[int, list[str]]:
+def region(location: str) -> str:
+    loc = location.lower()
+    if "birmingham" in loc or "west midlands" in loc or "solihull" in loc or "coventry" in loc or "wolverhampton" in loc:
+        return "Birmingham"
+    if "remote" in loc:
+        return "Remote"
+    if "london" in loc:
+        return "London"
+    return "UK"
+
+
+def level(title: str) -> str | None:
+    t = f" {title.lower()} "
+    if re.search(r"\b(graduate|grad|entry[- ]level|trainee|apprentice|intern|internship|placement)\b", t):
+        return "Graduate"
+    if re.search(r"\b(junior|jr|associate)\b", t):
+        return "Junior"
+    if re.search(r"\b(senior|sr|staff|principal|lead|head|director|vp|manager)\b", t):
+        return "Senior"
+    return None
+
+
+def score(title: str, text: str, location: str, cv_skills: list[str], dislikes: dict | None = None) -> tuple[int, list[str]]:
     blob = f" {title} {title} {text} ".lower()
-    has = lambda kw: re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", blob)  # noqa: E731
+    t = f" {title.lower()} "
+    has = lambda kw, where=blob: re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", where)  # noqa: E731
     reasons = []
     if cv_skills:
         hits = [s for s in cv_skills if has(s)]
-        pts = 25 + min(55, 7 * len(hits))
+        pts = 20 + min(45, 6 * len(hits))
         if hits:
             reasons.append("Matches your CV: " + ", ".join(config.skill_label(h) for h in hits[:4]))
     else:
-        pts, why = 30, []
+        pts, why = 25, []
         for kw, p in config.JOB_SKILLS.items():
             if kw in blob:
                 pts += p
                 why.append(kw.strip().title())
+        pts = min(pts, 70)
         if why:
             reasons.append("Matches " + ", ".join(why[:3]))
+    # The title has to be the right kind of job, not just mention a skill in the small print.
+    if any(has(w, t) for w in config.JOB_TITLE_WORDS):
+        pts += 10
+    else:
+        pts -= 25
     for kw, p in config.JOB_PENALTIES.items():
-        if kw in f" {title.lower()} ":
+        if kw in t:
             pts += p
+    bonus = max((p for kw, p in config.JOB_LEVEL_BONUS.items() if has(kw, t)), default=0)
+    if bonus:
+        pts += bonus
+        reasons.append("Right level for you")
+    years = [int(n) for n in re.findall(r"(\d{1,2})\s*\+?\s*(?:years|yrs)[^.]{0,40}experience", text.lower()) if int(n) < 30]
+    if years and min(years) > config.JOB_YEARS_LIMIT:
+        pts -= 15
+        reasons.append(f"Asks for {min(years)}+ years")
     loc = location.lower()
     place = max((p for kw, p in config.JOB_PLACES.items() if kw in loc), default=0)
     pts += place
     if place >= 10:
         reasons.append(f"Location: {location}")
+    if dislikes:
+        bad = [w for w in dislikes.get("words", ()) if has(w, t)]
+        if bad:
+            pts -= min(20, 10 * len(bad))
+            reasons.append(f"You often hide {bad[0]} roles")
     return max(0, min(99, pts)), reasons
+
+
+def learn_dislikes(db: DB) -> dict:
+    """Title words that keep turning up in roles you hid, and never in ones you saved or applied for."""
+    try:
+        marks = db.select("item_status", "select=item_key,status,title&kind=eq.job&limit=2000")
+    except RuntimeError:
+        return {}
+    keep = {m["item_key"] for m in marks if m["status"] in ("saved", "applied")}
+    words = lambda s: set(re.findall(r"[a-z][a-z+#.]{2,}", (s or "").lower())) - config.JOB_GENERIC_WORDS  # noqa: E731
+    hidden, liked = {}, set()
+    for m in marks:
+        if m["status"] == "hidden":
+            for w in words(m.get("title")):
+                hidden[w] = hidden.get(w, 0) + 1
+        else:
+            liked |= words(m.get("title"))
+    return {"words": [w for w, n in hidden.items() if n >= 3 and w not in liked], "keep": keep}
 
 
 def remotive(run) -> list[dict]:
@@ -275,6 +336,7 @@ def main() -> None:
     db = DB()
     with agent_run(db, "jobs") as run:
         _, cv_skills = load_cv(db)
+        dislikes = learn_dislikes(db)
         # Direct company and UK sources first, so their links win when a job board repeats a role.
         sources = [company_boards, reed, adzuna, remotive, jobicy, himalayas, remoteok, arbeitnow]
         found, counts = [], {}
@@ -283,7 +345,7 @@ def main() -> None:
             found += got
             if got:
                 counts[got[0]["source"].replace(" careers", "") if src is not company_boards else "Company pages"] = len(got)
-        rows, skipped_lang, seen = {}, 0, set()
+        rows, skipped_lang, seen, dropped = {}, 0, set(), []
         for j in found:
             if not (j["url"] or "").startswith("https://") or not j["title"]:
                 continue
@@ -296,12 +358,19 @@ def main() -> None:
             if needs_other_language(title, text):
                 skipped_lang += 1
                 continue
-            s, reasons = score(title, text, j["location"] or "", cv_skills)
+            s, reasons = score(title, text, j["location"] or "", cv_skills, dislikes)
             if s < config.JOB_MIN_SCORE:
+                if j["url"] not in dislikes.get("keep", ()):
+                    dropped.append(j["url"])
                 continue
-            rows[j["url"]] = {**j, "title": title, "score": s, "reasons": reasons, "tags": []}
+            tags = [region(j["location"] or "")] + ([lv] if (lv := level(title)) else [])
+            rows[j["url"]] = {**j, "title": title, "score": s, "reasons": reasons, "tags": tags}
         if rows:
             db.upsert("job_items", list(rows.values()), "url")
+        # Roles that no longer make the cut (stricter scoring, or you hid similar ones) leave the list.
+        for i in range(0, len(dropped), 40):
+            quoted = ",".join('"' + u.replace('"', '') + '"' for u in dropped[i:i + 40])
+            db.delete("job_items", f"url=in.({quote(quoted, safe='')})")
         top = max((r["score"] for r in rows.values()), default=0)
         run.items = len(rows)
         basis = "your CV" if cv_skills else "default keywords (upload your CV in Settings)"

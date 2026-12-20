@@ -32,7 +32,7 @@ Brands, sizes, feeds and keywords are in `config.py`.
    and it starts at most one manual run at a time.
 6. Optional, for the travel agent: sign up free at travelpayouts.com, copy the API token from
    your profile (Tools > API) and add it as the GitHub secret `TRAVELPAYOUTS_TOKEN`. Set your price
-   cap, dates and destinations in the dashboard under Settings > Travel. Its prices are fares
+   cap, dates, destinations and favourites in the dashboard under Settings > Travel. Its prices are fares
    other travellers found recently, so always check the live price before booking.
 
 ## Run one locally

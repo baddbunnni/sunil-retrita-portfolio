@@ -53,6 +53,7 @@ def load_prefs(db: DB) -> dict:
     end = date.fromisoformat(str(d["date_to"])) if d.get("date_to") else today + timedelta(days=config.TRAVEL_DEFAULTS["days_ahead"])
     d["start"], d["end"] = max(start, today), end
     d["destinations"] = [c.strip().upper() for c in (d.get("destinations") or []) if c and c.strip()]
+    d["favourites"] = [c.strip().upper() for c in (d.get("favourites") or []) if c and c.strip()]
     if d["min_nights"] > d["max_nights"]:
         d["min_nights"], d["max_nights"] = d["max_nights"], d["min_nights"]
     return d
@@ -151,6 +152,34 @@ def to_row(f: dict, places: dict[str, dict], names: dict[str, str], prefs: dict,
     }
 
 
+def track_prices(db: DB, rows: list[dict], favourites: list[str]) -> None:
+    """Keeps the day's cheapest fare per destination, and alerts when a favourite hits a 2-week low."""
+    today = date.today()
+    best: dict[str, dict] = {}
+    for r in rows:  # rows are sorted cheapest first
+        best.setdefault(r["destination"], r)
+    if not best:
+        return
+    try:
+        earlier = db.select("travel_prices", f"select=destination,day,price&day=gte.{today - timedelta(days=14)}&limit=5000")
+    except RuntimeError as e:  # table missing: migration 006 not run yet
+        print("price history skipped:", e)
+        return
+    today_now = {p["destination"]: float(p["price"]) for p in earlier if p["day"] == today.isoformat()}
+    low: dict[str, float] = {}
+    for p in earlier:
+        if p["day"] != today.isoformat():
+            low[p["destination"]] = min(low.get(p["destination"], 1e9), float(p["price"]))
+    out = []
+    for dest, r in best.items():
+        price = min(r["price"], today_now.get(dest, 1e9))
+        out.append({"destination": dest, "day": today.isoformat(), "city": r["city"], "country": r["country"], "price": price})
+        if dest in favourites and dest in low and r["price"] < low[dest] and r["price"] < today_now.get(dest, 1e9):
+            notify(f"{r['city']} is cheaper: £{r['price']:.0f}", f"Down from £{low[dest]:.0f}, the lowest in the last 2 weeks. Return, per person.", r["link"], "high")
+    db.upsert("travel_prices", out, "destination,day")
+    db.delete("travel_prices", f"day=lt.{today - timedelta(days=120)}")
+
+
 def main() -> None:
     db = DB()
     token = os.environ.get("TRAVELPAYOUTS_TOKEN", "").strip()
@@ -184,6 +213,8 @@ def main() -> None:
             db.upsert("travel_deals", rows, "deal_key")
         # Drop fares that weren't seen this run (gone, dearer or outside your settings) and past trips.
         db.delete("travel_deals", f"or=(seen_at.lt.{now.replace('+00:00', 'Z')},depart_at.lt.{z(datetime.now(timezone.utc))})")
+
+        track_prices(db, rows, prefs["favourites"])
 
         fresh = [r for r in rows if r["deal_key"] not in known and r["price"] <= config.TRAVEL_ALERT_PRICE]
         for r in fresh[:3]:

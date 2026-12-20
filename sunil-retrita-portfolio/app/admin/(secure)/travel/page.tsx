@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getAdmin } from "@/lib/supabase/server";
 import { safeUrl } from "@/lib/admin/url";
-import type { TravelDeal, TravelPrefs } from "@/lib/admin/types";
+import type { TravelDeal, TravelPrefs, TravelPrice } from "@/lib/admin/types";
+import { StatusButtons } from "@/components/admin/status-buttons";
+import { toMap, type MarkRow } from "@/lib/admin/status";
 
 const fmt = (iso: string | null, opts: Intl.DateTimeFormatOptions) => (iso ? new Date(iso).toLocaleString("en-GB", { ...opts, timeZone: "Europe/London" }) : "");
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", timeZone: "Europe/London" });
@@ -26,13 +28,28 @@ function kind(d: TravelDeal) {
   return "Short break";
 }
 
+// Last 30 days of the cheapest fare to one place, as a tiny line.
+function Spark({ pts }: { pts: number[] }) {
+  if (pts.length < 2) return null;
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+  const d = pts.map((v, i) => `${i ? "L" : "M"}${((i / (pts.length - 1)) * 100).toFixed(1)},${(32 - ((v - lo) / span) * 28).toFixed(1)}`).join(" ");
+  return <svg viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
+}
+
 export default async function TravelPage() {
   const { supabase } = await getAdmin();
-  const [{ data }, { data: p }] = await Promise.all([
+  const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const [{ data }, { data: p }, { data: marks }, { data: hist }] = await Promise.all([
     supabase.from("travel_deals").select("*").order("price", { ascending: true }).limit(400),
-    supabase.from("travel_prefs").select("*").eq("id", 1).maybeSingle()
+    supabase.from("travel_prefs").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("item_status").select("kind,item_key,status").eq("kind", "flight").limit(1000),
+    supabase.from("travel_prices").select("*").gte("day", since).order("day").limit(5000)
   ]);
-  const deals = (data ?? []) as TravelDeal[];
+  const status = toMap(marks as MarkRow[] | null);
+  const everything = (data ?? []) as TravelDeal[];
+  const deals = everything.filter((d) => !status[d.deal_key]);
+  const mine = everything.filter((d) => status[d.deal_key] === "saved" || status[d.deal_key] === "applied");
+  const hiddenCount = everything.filter((d) => status[d.deal_key] === "hidden").length;
   const prefs = p as TravelPrefs | null;
   const cap = prefs?.max_price ?? 100;
   const places = new Set(deals.map((d) => d.destination)).size;
@@ -59,6 +76,7 @@ export default async function TravelPage() {
             <span className="a-tag">{d.transfers ? `${d.transfers} stop${d.transfers > 1 ? "s" : ""}` : "Direct"}</span>
             <span className="a-tag">£{Math.round(d.price * 2)} for two</span>
           </div>
+          <StatusButtons kind="flight" itemKey={d.deal_key} title={`${d.city ?? d.destination} ${d.depart_at.slice(0, 10)}`} status={status[d.deal_key] ?? null} />
         </div>
         <div className="a-trip-links">
           <a className="a-btn primary" href={googleUrl(d)} target="_blank" rel="noopener noreferrer">Google Flights</a>
@@ -75,6 +93,15 @@ export default async function TravelPage() {
     </section>
   );
 
+  // Price watch: your favourites first, then the places with the most history.
+  const prices = (hist ?? []) as TravelPrice[];
+  const byDest = new Map<string, TravelPrice[]>();
+  for (const r of prices) byDest.set(r.destination, [...(byDest.get(r.destination) ?? []), r]);
+  const favs = prefs?.favourites ?? [];
+  const watch = [...byDest.entries()]
+    .sort((a, b) => Number(favs.includes(b[0])) - Number(favs.includes(a[0])) || b[1].length - a[1].length || a[1][a[1].length - 1].price - b[1][b[1].length - 1].price)
+    .slice(0, 8);
+
   const where = prefs?.destinations?.length ? prefs.destinations.join(", ") : "anywhere in Europe";
   const dates = prefs?.date_from || prefs?.date_to
     ? `${prefs?.date_from ? fmt(prefs.date_from, { day: "numeric", month: "short" }) : "today"} to ${prefs?.date_to ? fmt(prefs.date_to, { day: "numeric", month: "short", year: "numeric" }) : "3 months ahead"}`
@@ -90,6 +117,28 @@ export default async function TravelPage() {
       <p className="muted" style={{ fontSize: ".88rem", marginTop: -6 }}>
         Prices are fares other travellers found in the last few days, so they can change. The Google Flights and Skyscanner buttons open that exact route and dates for two people, so you can check the live price and baggage rules before you book. Times are UK time.
       </p>
+      {watch.length > 0 && (
+        <section style={{ marginTop: 22 }}>
+          <h3 style={{ margin: "0 0 12px" }}>Price watch <span className="muted" style={{ fontSize: ".85rem", fontWeight: 400 }}>cheapest return per day, last 30 days{favs.length ? " · ★ favourites alert you when they hit a 2-week low" : " · add favourites in Settings for price-drop alerts"}</span></h3>
+          <div className="a-watch">
+            {watch.map(([dest, rows]) => {
+              const now = Number(rows[rows.length - 1].price);
+              const week = rows.filter((r) => Date.parse(r.day) <= Date.now() - 6 * 864e5).pop();
+              const diff = week ? Math.round(now - Number(week.price)) : 0;
+              return (
+                <div key={dest} className="a-panel">
+                  <h4>{favs.includes(dest) ? "★ " : ""}{flag(rows[0].country)} {rows[0].city ?? dest}</h4>
+                  <div className="p">£{Math.round(now)}</div>
+                  <div className={`d${diff < 0 ? " down" : diff > 0 ? " up" : ""}`}>{week ? (diff ? `${diff < 0 ? "↓" : "↑"} £${Math.abs(diff)} on last week` : "Same as last week") : "New this week"}</div>
+                  <span style={{ color: diff > 0 ? "#ff6b81" : "var(--up)" }}><Spark pts={rows.map((r) => Number(r.price))} /></span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {mine.length > 0 && section("Saved and booked", mine, "")}
+      {hiddenCount > 0 && <p className="muted" style={{ fontSize: ".85rem" }}>{hiddenCount} hidden flight{hiddenCount > 1 ? "s" : ""} not shown.</p>}
       {deals.length ? (
         <>
           <p className="mono muted" style={{ fontSize: ".85rem" }}>{deals.length} flights to {places} places · cheapest £{Math.round(deals[0].price)}</p>

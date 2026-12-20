@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import type { Drop } from "@/lib/admin/types";
 import { safeUrl } from "@/lib/admin/url";
+import { StatusButtons } from "@/components/admin/status-buttons";
+import type { Mark } from "@/lib/admin/status";
 
 const BRANDS = ["Nike", "Jordan", "Zellerfeld", "Off-White", "BAPE", "Collabs", "Other"];
 const parse = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -11,8 +13,12 @@ const hasSize = (d: Drop) => Boolean(d.sizes && (d.sizes["42"] || d.sizes["42.5"
 const isRaffle = (d: Drop) => d.method === "draw" || d.method === "raffle";
 
 
-export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string }) {
+export function SneakerCalendar({ drops: all, today, marks: initial = {} }: { drops: Drop[]; today: string; marks?: Record<string, Mark> }) {
   const t = parse(today);
+  const [marks, setMarks] = useState(initial);
+  const mk = (d: Drop) => (d.source_key ? marks[d.source_key] : undefined);
+  const star = (d: Drop) => (mk(d) === "saved" || mk(d) === "applied" ? "★ " : "");
+  const drops = all.filter((d) => mk(d) !== "hidden");
   const [month, setMonth] = useState(new Date(t.getFullYear(), t.getMonth(), 1));
   const [filters, setFilters] = useState(new Set(BRANDS));
   // Pictures some sites refuse to show elsewhere: fall back to a placeholder instead of a broken image.
@@ -45,7 +51,7 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
   const pick = (d: Drop) => { setSel(d.id); const p = parse(d.release_date); setMonth(new Date(p.getFullYear(), p.getMonth(), 1)); };
   const chosen = drops.find((d) => d.id === sel);
-  const soon = upcoming.filter((d) => d.favourite && parse(d.release_date).getTime() - t.getTime() <= 14 * 864e5);
+  const soon = upcoming.filter((d) => (d.favourite || star(d)) && parse(d.release_date).getTime() - t.getTime() <= 14 * 864e5);
 
   return (
     <>
@@ -78,7 +84,7 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
                       className={`a-drop${x.favourite ? " fav" : ""}${x.favourite && hasSize(x) ? " sz" : ""}${isRaffle(x) ? " raffle" : ""}${x.id === sel ? " sel" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {pic(x) && <img className="dimg" src={pic(x)} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => fail(x.id)} />}
-                      {x.name}<small>{x.brand}{x.price ? ` · ${x.price}` : ""}</small>
+                      {star(x)}{x.name}<small>{x.brand}{x.price ? ` · ${x.price}` : ""}</small>
                     </button>
                   ))}
                   {all.length > 3 && (
@@ -109,6 +115,10 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
                 {isRaffle(chosen) && <span className="a-tag hot">{chosen.method === "draw" ? "Draw" : "Raffle"}</span>}
               </div>
               <h3>{chosen.name}</h3>
+              {chosen.source_key && (
+                <StatusButtons key={chosen.source_key} kind="drop" itemKey={chosen.source_key} title={chosen.name} company={chosen.brand} status={mk(chosen) ?? null}
+                  onChange={(s) => setMarks((m) => { const n = { ...m }; if (s) n[chosen.source_key!] = s; else delete n[chosen.source_key!]; return n; })} />
+              )}
               <div className="when">
                 {parse(chosen.release_date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
                 {chosen.release_time ? ` · ${chosen.release_time}` : ""}{chosen.price ? ` · ${chosen.price}` : ""}
@@ -139,7 +149,7 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
               </div>
             </>
           ) : (
-            <p className="muted">No drops saved yet. The sneaker agent fills this in on its next run.</p>
+            <p className="muted">{drops.length ? "Pick a drop on the calendar to see its details." : "No drops saved yet. The sneaker agent fills this in on its next run."}</p>
           )}
         </aside>
       </div>
@@ -156,7 +166,7 @@ export function SneakerCalendar({ drops, today }: { drops: Drop[]; today: string
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {pic(x) && <img className="thumb" src={pic(x)} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => fail(x.id)} />}
                   <div className="d">{d.getDate()}<small>{d.toLocaleDateString("en-GB", { month: "short" })}</small></div>
-                  <div><b>{x.name}</b><span>{isRaffle(x) ? "Raffle · " : ""}{sz}</span></div>
+                  <div><b>{star(x)}{x.name}</b><span>{isRaffle(x) ? "Raffle · " : ""}{sz}</span></div>
                 </button>
               );
             })}

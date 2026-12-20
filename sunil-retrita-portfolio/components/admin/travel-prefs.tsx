@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { TravelPrefs } from "@/lib/admin/types";
 
-const DEFAULTS: TravelPrefs = { max_price: 100, date_from: null, date_to: null, destinations: [], min_nights: 0, max_nights: 4, direct_only: false, updated_at: null };
+const DEFAULTS: TravelPrefs = { max_price: 100, date_from: null, date_to: null, destinations: [], favourites: [], min_nights: 0, max_nights: 4, direct_only: false, updated_at: null };
 
 export function TravelPrefsCard({ initial }: { initial: TravelPrefs | null }) {
   const start = initial ?? DEFAULTS;
@@ -12,6 +12,7 @@ export function TravelPrefsCard({ initial }: { initial: TravelPrefs | null }) {
   const [from, setFrom] = useState(start.date_from ?? "");
   const [to, setTo] = useState(start.date_to ?? "");
   const [dests, setDests] = useState(start.destinations.join(", "));
+  const [favs, setFavs] = useState((start.favourites ?? []).join(", "));
   const [minN, setMinN] = useState(String(start.min_nights));
   const [maxN, setMaxN] = useState(String(start.max_nights));
   const [direct, setDirect] = useState(start.direct_only);
@@ -28,10 +29,12 @@ export function TravelPrefsCard({ initial }: { initial: TravelPrefs | null }) {
     if (!(min_nights >= 0 && max_nights <= 30 && min_nights <= max_nights)) return setMsg("Nights must be 0 to 30, with the minimum no more than the maximum.");
     if (from && to && from > to) return setMsg("The end date is before the start date.");
     if (codes.length > 10 || codes.some((c) => !/^[A-Z]{3}$/.test(c))) return setMsg("Destinations are up to 10 three-letter airport or city codes, like BCN, LIS, AMS.");
+    const favourites = favs.toUpperCase().split(/[\s,]+/).filter(Boolean);
+    if (favourites.length > 10 || favourites.some((c) => !/^[A-Z]{3}$/.test(c))) return setMsg("Favourites are up to 10 three-letter codes, like DUB, AMS.");
     setBusy(true);
     setMsg("");
     const { error } = await createClient().from("travel_prefs").update({
-      max_price, min_nights, max_nights, direct_only: direct, destinations: codes,
+      max_price, min_nights, max_nights, direct_only: direct, destinations: codes, favourites,
       date_from: from || null, date_to: to || null, updated_at: new Date().toISOString()
     }).eq("id", 1);
     setBusy(false);
@@ -50,6 +53,7 @@ export function TravelPrefsCard({ initial }: { initial: TravelPrefs | null }) {
           <label>To<input style={field} type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         </div>
         <label>Destinations (airport or city codes)<input style={field} type="text" placeholder="e.g. BCN, LIS, AMS" value={dests} onChange={(e) => setDests(e.target.value)} maxLength={60} autoComplete="off" /></label>
+        <label>Favourites, for price-drop alerts<input style={field} type="text" placeholder="e.g. DUB, AMS, BCN" value={favs} onChange={(e) => setFavs(e.target.value)} maxLength={60} autoComplete="off" /></label>
         <div className="a-form-row">
           <label>Min nights<input style={field} type="number" min={0} max={30} value={minN} onChange={(e) => setMinN(e.target.value)} /></label>
           <label>Max nights<input style={field} type="number" min={0} max={30} value={maxN} onChange={(e) => setMaxN(e.target.value)} /></label>
