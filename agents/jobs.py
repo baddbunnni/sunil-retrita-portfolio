@@ -16,6 +16,7 @@ import os
 import re
 import time
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from urllib.parse import quote
 
 import config
@@ -202,6 +203,23 @@ def iso_date(v) -> str | None:
     return s
 
 
+def age_days(posted) -> float | None:
+    """Days since a job was posted, or None when the date can't be read."""
+    if not posted:
+        return None
+    s = str(posted).strip()
+    try:
+        d = datetime.fromisoformat(s.replace("Z", "+00:00").replace(" ", "T", 1) if re.match(r"\d{4}-\d{2}-\d{2}", s) else "x")
+    except ValueError:
+        try:
+            d = parsedate_to_datetime(s)
+        except (TypeError, ValueError):
+            return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - d).total_seconds() / 86400
+
+
 def money(lo, hi, cur: str = "£") -> str | None:
     try:
         lo, hi = float(lo or 0), float(hi or 0)
@@ -283,6 +301,9 @@ def reed(run) -> list[dict]:
     return out
 
 
+CHECKED: set[str] = set()  # company pages that answered this run, even with no UK roles
+
+
 def company_boards(run) -> list[dict]:
     """Open job-board APIs that companies publish for their own careers pages."""
     out = []
@@ -304,6 +325,7 @@ def company_boards(run) -> list[dict]:
             except Exception as e:  # noqa: BLE001
                 run.warn(f"{name} careers: {e}")
                 continue
+            CHECKED.add(f"{name} careers")
             for url, title, loc, remote, posted, text in rows:
                 if not url or not title or not open_to_uk(loc, remote):
                     continue
@@ -354,7 +376,7 @@ def main() -> None:
             found += got
             if got:
                 counts[got[0]["source"].replace(" careers", "") if src is not company_boards else "Company pages"] = len(got)
-        rows, skipped_lang, seen, dropped = {}, 0, set(), []
+        rows, skipped_lang, old, seen, dropped = {}, 0, 0, set(), []
         for j in found:
             if not (j["url"] or "").startswith("https://") or not j["title"]:
                 continue
@@ -367,6 +389,12 @@ def main() -> None:
             if needs_other_language(title, text):
                 skipped_lang += 1
                 continue
+            age = age_days(j.get("posted_at"))
+            if age is not None and age > config.JOB_MAX_AGE_DAYS:
+                old += 1
+                if j["url"] not in dislikes.get("keep", ()):
+                    dropped.append(j["url"])
+                continue
             s, reasons = score(title, text, j["location"] or "", cv_skills, dislikes)
             if s < config.JOB_MIN_SCORE:
                 if j["url"] not in dislikes.get("keep", ()):
@@ -378,6 +406,17 @@ def main() -> None:
                 rows[j["url"]]["description"] = text[:6000]
         if rows:
             db.upsert("job_items", list(rows.values()), "url")
+        # Filled or expired roles leave the list too: ones a company's careers page no longer shows (those pages
+        # list every open role; job boards only return the top results of a search), and anything posted more
+        # than JOB_MAX_AGE_DAYS ago. Saved and applied roles stay.
+        listed = {j["url"] for j in found}
+        cutoff = datetime.fromtimestamp(time.time() - config.JOB_MAX_AGE_DAYS * 86400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for r in db.select("job_items", "select=url,source,posted_at&limit=5000"):
+            gone = r.get("source") in CHECKED and r["url"] not in listed
+            stale = bool(r.get("posted_at")) and r["posted_at"] < cutoff
+            if (gone or stale) and r["url"] not in dislikes.get("keep", ()):
+                dropped.append(r["url"])
+        dropped = list(dict.fromkeys(dropped))
         # Roles that no longer make the cut (stricter scoring, or you hid similar ones) leave the list.
         for i in range(0, len(dropped), 40):
             quoted = ",".join('"' + u.replace('"', '') + '"' for u in dropped[i:i + 40])
@@ -387,6 +426,7 @@ def main() -> None:
         basis = "your CV" if cv_skills else "default keywords (upload your CV in Settings)"
         run.summary = (f"{len(rows)} matches from {len(found)} roles ({', '.join(f'{k} {v}' for k, v in counts.items())}), scored on {basis}"
                        + (f"; {skipped_lang} skipped for needing another language" if skipped_lang else "")
+                       + (f"; {old} older than {config.JOB_MAX_AGE_DAYS} days skipped" if old else "")
                        + (f"; best match {top}." if rows else "."))
 
 
