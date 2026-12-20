@@ -72,7 +72,7 @@ def score(title: str, text: str, location: str, cv_skills: list[str], dislikes: 
     reasons = []
     if cv_skills:
         hits = [s for s in cv_skills if has(s)]
-        pts = 20 + min(45, 6 * len(hits))
+        pts = 15 + min(40, 4 * len(hits))
         if hits:
             reasons.append("Matches your CV: " + ", ".join(config.skill_label(h) for h in hits[:4]))
     else:
@@ -89,6 +89,10 @@ def score(title: str, text: str, location: str, cv_skills: list[str], dislikes: 
         pts += 10
     else:
         pts -= 25
+    # Seniority: one firm penalty for senior, lead and manager titles, plus extra for the very top.
+    if level(title) == "Senior":
+        pts -= 35
+        reasons.append("Senior role")
     for kw, p in config.JOB_PENALTIES.items():
         if kw in t:
             pts += p

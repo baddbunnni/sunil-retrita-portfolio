@@ -21,6 +21,7 @@ SNEAKER_FEEDS = [
 ]
 # Zellerfeld's homepage lists its open raffles and drop countdowns.
 ZELLERFELD_URL = "https://www.zellerfeld.com/"
+ZELLERFELD_HOURS_UTC = {6, 18}  # scheduled runs that check Zellerfeld (the sneaker agent runs at :15 every 3 hours)
 # Zellerfeld sizes in US men's; EU 42 is about US 8.5 and EU 42.5 about US 9.
 ZELLERFELD_US_SIZES = {"42": "USM 8.5", "42.5": "USM 9"}
 
@@ -34,6 +35,9 @@ NIKE_UK_SIZES = {"42": "7.5", "42.5": "8"}
 SNEAKERNEWS_CALENDAR = ("https://sneakernews.com/wp-admin/admin-ajax.php?action=release_date_load_more"
                         "&nextpage={page}&category_name=sneaker-release&start_from=0&page_id=225762&last_month_box=&type=undefined")
 SNEAKERNEWS_PAGES = 12
+# Sneaker News started refusing the calendar endpoint (403) in Dec 2026, so it's switched off;
+# their RSS feed is still read. Set True to try again if they open it back up.
+SNEAKERNEWS_CALENDAR_ON = False
 # Nice Kicks' release calendar (robots.txt allows it; its /feed is off-limits, so no RSS from there).
 NICEKICKS_CALENDAR = "https://www.nicekicks.com/sneaker-release-dates/"
 NICEKICKS_PAGES = 4
@@ -86,7 +90,7 @@ JOB_SKILLS = {  # keyword -> points
     "fintech": 12, "finance": 6, "financial services": 8, "power bi": 4, "dashboard": 4,
     "swift": 4, "ios": 3, "erp": 5, "solutions": 5, "acumatica": 6, "it support": 5, "reporting": 4,
 }
-JOB_PENALTIES = {"senior": -15, "staff ": -20, "principal": -25, "head of": -25, "director": -30, "10+ years": -20, "lead ": -10}
+JOB_PENALTIES = {"principal": -10, "head of": -15, "director": -20, "vp": -20, "chief": -20}  # on top of the senior penalty
 JOB_PLACES = {"birmingham": 20, "west midlands": 15, "remote": 10, "united kingdom": 10, "uk": 8, "london": 4, "hybrid": 4}
 JOB_MIN_SCORE = 55
 # A role's title must name one of these kinds of work, or it loses points: this keeps out

@@ -14,6 +14,12 @@ export default async function Sneakers() {
     <>
       <h1 className="a-title">Sneaker calendar</h1>
       <p className="a-sub">Drops from Nike, Jordan, Zellerfeld, Off-White and BAPE, plus any collab with them. Green means EU 42 or 42.5 is listed; a dashed outline means a raffle or draw. ★ marks drops you saved or entered; hidden drops leave the calendar.</p>
+      {!(data ?? []).some((d) => d.brand === "Zellerfeld" && d.release_date >= londonDate()) && (
+        <p className="muted" style={{ fontSize: ".88rem" }}>
+          No Zellerfeld drops right now. Zellerfeld sometimes blocks automated checks, so it&apos;s worth a look at{" "}
+          <a href="https://www.zellerfeld.com/" target="_blank" rel="noopener noreferrer">zellerfeld.com</a> before a release.
+        </p>
+      )}
       <SneakerCalendar drops={(data ?? []) as Drop[]} today={londonDate()} marks={toMap(marks as MarkRow[] | null)} />
     </>
   );
