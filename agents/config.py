@@ -93,6 +93,7 @@ JOB_SKILLS = {  # keyword -> points
 JOB_PENALTIES = {"principal": -10, "head of": -15, "director": -20, "vp": -20, "chief": -20}  # on top of the senior penalty
 JOB_PLACES = {"birmingham": 20, "west midlands": 15, "remote": 10, "united kingdom": 10, "uk": 8, "london": 4, "hybrid": 4}
 JOB_MIN_SCORE = 55
+JOB_MAX_AGE_DAYS = 30  # older postings are usually filled or expired
 # A role's title must name one of these kinds of work, or it loses points: this keeps out
 # roles that only mention Python or AI somewhere in the description.
 JOB_TITLE_WORDS = [

@@ -140,9 +140,23 @@ def numbers(s: str) -> set[str]:
     return set(re.findall(r"\d+(?:[.,]\d+)?%?", s))
 
 
-def honest(new: str, cv_text: str) -> bool:
-    """A rewritten line may not bring in figures that aren't in the CV."""
-    return numbers(new) <= numbers(cv_text)
+WORD = re.compile(r"[a-z][a-z+#-]{3,}")
+# Words that make a CV sound inflated, or claim more than it shows.
+PUFFERY = {"proven", "rigorous", "rigorously", "guarantee", "guaranteeing", "leveraging", "leverage", "spearheaded",
+           "spearheading", "world-class", "cutting-edge", "synergy", "synergies", "expert", "expertise", "seasoned"}
+
+
+def borrowed(title: str, cv_text: str) -> set[str]:
+    """Words from the job title that the CV never uses, such as an industry or a seniority he hasn't got."""
+    cv = set(WORD.findall(cv_text.lower()))
+    return {w for w in WORD.findall(title.lower()) if w not in cv and w.rstrip("s") not in cv}
+
+
+def honest(new: str, cv_text: str, avoid: set[str] = frozenset()) -> bool:
+    """A rewritten line may not bring in figures that aren't in the CV, borrow claims from the job title, or puff."""
+    words = set(WORD.findall(new.lower()))
+    cv = set(WORD.findall(cv_text.lower()))
+    return numbers(new) <= numbers(cv_text) and not (words & avoid) and not ((words & PUFFERY) - cv)
 
 
 # ---------------------------------------------------------------- Gemini
@@ -229,7 +243,12 @@ Rewrite ONLY the parts given in PARTS so they fit this job better.
 Rules:
 - Use only facts found in the CV. Never invent employers, tools, numbers, grades, results or responsibilities.
 - Reword, reorder and choose emphasis; mirror the job's wording only where the CV genuinely supports it.
-- UK spelling, plain confident tone, no buzzword padding, no first person "I" in bullets.
+- Never claim the job's industry, domain or seniority (for example "banking", "lead", "pipelines") unless the CV
+  itself says it. Skill labels must name skills the CV shows, not the job's requirements.
+- Keep the candidate's plain, specific wording and details (product names, who he worked with). Change only what
+  helps this job. UK spelling, no first person "I" in bullets, and no puffery such as "proven", "rigorous",
+  "leveraging", "engineering" for ordinary work, or "guarantee".
+- Skill descriptions keep the CV's own sentence style.
 - Keep each item about as long as the original (within 15%) so the CV stays at two pages.
 - statement: one paragraph. skills: exactly {n_skills} items, each a short bold label (2-6 words) and a one-sentence
   description of how the CV shows it; reorder so the most relevant come first. bullets: exactly {n_bullets} items,
@@ -261,6 +280,7 @@ def tailor_one(key: str, models: list[str], cv_bytes: bytes, job: dict) -> tuple
         raise RuntimeError("Couldn't find a statement, key skills or current-role bullets in your CV. Upload it as a .docx with Word headings.")
     parts = doc.parts()
     cv_text = doc.text()
+    avoid = borrowed(job["title"], cv_text)
     out, model = gemini_json(key, models, PROMPT.format(
         n_skills=len(parts["skills"]), n_bullets=len(parts["bullets"]), title=job["title"], company=job.get("company") or "",
         description=(job.get("description") or "(no description saved: tailor to the job title)")[:6000],
@@ -268,7 +288,7 @@ def tailor_one(key: str, models: list[str], cv_bytes: bytes, job: dict) -> tuple
 
     kept = 0
     st = clean(out.get("statement"), 1200)
-    if doc.statement and st and honest(st, cv_text):
+    if doc.statement and st and honest(st, cv_text, avoid):
         set_text(doc.statement[0], st)
         for p in doc.statement[1:]:
             remove(p)
@@ -276,13 +296,13 @@ def tailor_one(key: str, models: list[str], cv_bytes: bytes, job: dict) -> tuple
         kept += 1
     for p, s in zip(doc.skills, out.get("skills") or []):
         label, text = clean(s.get("label"), 60), clean(s.get("text"), 400)
-        if label and text and honest(label + " " + text, cv_text):
+        if label and text and honest(label + " " + text, cv_text, avoid):
             set_skill(p, label, text)
         else:
             kept += 1
     for p, b in zip(doc.bullets, out.get("bullets") or []):
         b = clean(b, 400)
-        if b and honest(b, cv_text):
+        if b and honest(b, cv_text, avoid):
             set_text(p, b)
         else:
             kept += 1
@@ -326,7 +346,11 @@ def main() -> None:
         room = max(0, config.TAILOR_AUTO_PER_DAY - max(0, len(made_today) - len(asked)))
         if room:
             known = {r["job_url"] for r in db.select("tailored_cvs", "select=job_url&limit=5000")}
-            top = db.select("job_items", f"select=url,title,company&score=gte.{config.TAILOR_AUTO_SCORE}&created_at=gte.{since}&order=score.desc&limit=20")
+            fresh = (datetime.now(timezone.utc) - timedelta(days=config.JOB_MAX_AGE_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            # Only recent, right-level roles: not ones posted months ago or tagged Senior.
+            top = db.select("job_items", f"select=url,title,company,tags&score=gte.{config.TAILOR_AUTO_SCORE}&created_at=gte.{since}"
+                                         f"&or=(posted_at.is.null,posted_at.gte.{fresh})&order=score.desc&limit=20")
+            top = [j for j in top if "Senior" not in (j.get("tags") or [])]
             for j in [j for j in top if j["url"] not in known][:room]:
                 row = db.insert("tailored_cvs", {"job_url": j["url"], "title": j["title"], "company": j.get("company"), "status": "requested"})
                 todo.append(row)
@@ -342,12 +366,16 @@ def main() -> None:
                 db.update("tailored_cvs", f"id=eq.{t['id']}", {"status": "error", "error": clean(str(e), 300), "updated_at": now_iso()})
             raise
         print("Gemini models:", ", ".join(models), "· key type:", "AQ." if key.startswith("AQ.") else "AIza" if key.startswith("AIza") else "other")
+        fresh_cut = (datetime.now(timezone.utc) - timedelta(days=config.JOB_MAX_AGE_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
         done = waiting = 0
         for i, t in enumerate(todo):
-            job = (db.select("job_items", f"select=title,company,description&url=eq.{requests.utils.quote(t['job_url'], safe='')}&limit=1") or [{}])[0]
+            job = (db.select("job_items", f"select=title,company,description,posted_at&url=eq.{requests.utils.quote(t['job_url'], safe='')}&limit=1") or [{}])[0]
+            posted = job.get("posted_at")
             job = {"title": job.get("title") or t.get("title") or "", "company": job.get("company") or t.get("company"), "description": job.get("description")}
             try:
                 data, notes, model = tailor_one(key, models, cv_bytes, job)
+                if posted and posted < fresh_cut:
+                    notes = f"Heads up: this role was posted over {config.JOB_MAX_AGE_DAYS} days ago and may have closed. " + notes
                 name = f"{t['id']}-{slug(job['title'])}.docx"
                 db.storage_put("tailored", name, data, DOCX)
                 db.update("tailored_cvs", f"id=eq.{t['id']}", {"status": "done", "file_name": name, "notes": notes, "model": model, "error": None, "updated_at": now_iso()})
