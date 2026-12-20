@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import feedparser
+import requests
 
 import config
 from common import DB, agent_run, clean, http_get, notify
@@ -154,6 +156,8 @@ def parse_sneakernews(page: str) -> list[dict]:
 
 def from_sneakernews(run) -> list[dict]:
     out: list[dict] = []
+    if not config.SNEAKERNEWS_CALENDAR_ON:
+        return out
     for page in range(1, config.SNEAKERNEWS_PAGES + 1):
         try:
             rows = parse_sneakernews(http_get(config.SNEAKERNEWS_CALENDAR.format(page=page)).text)
@@ -300,13 +304,36 @@ def og_image(url: str) -> str | None:
     return html.unescape(m.group(1) or m.group(2)) if m else None
 
 
-def from_zellerfeld(run) -> list[dict]:
-    """Zellerfeld's own site: products with an open raffle or an upcoming drop countdown."""
-    try:
-        page = http_get(config.ZELLERFELD_URL).text.replace('\\"', '"')
-    except Exception as e:  # noqa: BLE001
-        run.warn(f"Zellerfeld: {e}")
-        return []
+def zellerfeld_due() -> bool:
+    """Zellerfeld rate-limits busy cloud addresses, so it's checked twice a day, not every 3 hours.
+    A manual run (Refresh in the office) always checks."""
+    if os.environ.get("GITHUB_EVENT_NAME", "schedule") != "schedule":
+        return True
+    return datetime.now(timezone.utc).hour in config.ZELLERFELD_HOURS_UTC
+
+
+def from_zellerfeld(run) -> list[dict] | None:
+    """Zellerfeld's own site: products with an open raffle or an upcoming drop countdown.
+    Returns None when it wasn't checked, so earlier Zellerfeld drops are kept as they are."""
+    if not zellerfeld_due():
+        return None
+    page = None
+    for attempt in range(2):
+        try:
+            page = http_get(config.ZELLERFELD_URL).text.replace('\\"', '"')
+            break
+        except requests.HTTPError as e:
+            wait = e.response.headers.get("Retry-After", "") if e.response is not None else ""
+            if attempt == 0 and e.response is not None and e.response.status_code == 429 and wait.isdigit() and int(wait) <= 90:
+                time.sleep(int(wait) + 1)  # do what the site asks, once
+                continue
+            run.warn(f"Zellerfeld: {e.response.status_code if e.response is not None else e} (asked to slow down; tries again at the next check)")
+            return None
+        except Exception as e:  # noqa: BLE001
+            run.warn(f"Zellerfeld: {e}")
+            return None
+    if page is None:
+        return None
     now = datetime.now(LONDON)
     starts = [m.start() for m in re.finditer(r'\{"id":"gid://shopify/Product/\d+","handle":', page)]
     seen, names, out = set(), set(), []
@@ -404,7 +431,7 @@ def main() -> None:
         t = today()
         lo, hi = t - timedelta(days=30), t + timedelta(days=180)
         nike = from_nike(run)
-        zf = from_zellerfeld(run)
+        zf = from_zellerfeld(run) or []  # drops saved earlier stay in the table when it's skipped
         # Calendars in order of trust; the same shoe (style code) is kept once, from the first source.
         calendars = from_sneakernews(run) + from_nicekicks(run) + from_sneakerfiles(run)
         feeds = from_feeds(run)
