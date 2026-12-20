@@ -147,27 +147,34 @@ def honest(new: str, cv_text: str) -> bool:
 
 # ---------------------------------------------------------------- Gemini
 
-def pick_model(key: str) -> str:
+class GeminiBusy(RuntimeError):
+    """Every model we tried was overloaded or rate-limited: leave the job queued for the next run."""
+
+
+def pick_models(key: str) -> list[str]:
+    """Free Flash models to try, best first. The first is used unless it is busy."""
     if config.GEMINI_MODEL:
-        return config.GEMINI_MODEL
+        return [config.GEMINI_MODEL, "gemini-flash-latest", "gemini-flash-lite-latest"]
     # The key goes in the x-goog-api-key header, never ?key= or a Bearer token: new AI Studio keys
     # (starting "AQ.") only work this way.
     r = requests.get(f"{API}/models", headers={"x-goog-api-key": key}, params={"pageSize": 200}, timeout=30)
     if r.status_code in (400, 401, 403):
         raise RuntimeError(f"Gemini rejected the key ({google_error(r)}). Check the GEMINI_API_KEY secret was pasted whole, with no quotes or spaces.")
     if r.status_code >= 400:
-        return "gemini-flash-latest"
+        return ["gemini-flash-latest", "gemini-flash-lite-latest"]
     names = [m["name"].split("/")[-1] for m in r.json().get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
-    if "gemini-flash-latest" in names:
-        return "gemini-flash-latest"
-    flash = [n for n in names if re.fullmatch(r"gemini-\d+(\.\d+)?-flash(-preview)?(-\d+-\d+)?", n)]
 
     def version(n: str) -> tuple:
         v = re.search(r"gemini-(\d+)(?:\.(\d+))?", n)
         return (int(v[1]), int(v[2] or 0), "preview" not in n)
-    if not flash:
+    flash = sorted((n for n in names if re.fullmatch(r"gemini-\d+(\.\d+)?-flash(-preview)?(-\d+-\d+)?", n)), key=version, reverse=True)
+    lite = sorted((n for n in names if re.fullmatch(r"gemini-\d+(\.\d+)?-flash-lite(-preview)?(-\d+-\d+)?", n)), key=version, reverse=True)
+    # Each model has its own capacity, so when one is overloaded another usually isn't.
+    order = [n for n in ("gemini-flash-latest",) if n in names] + flash[:2] + [n for n in ("gemini-flash-lite-latest",) if n in names] + lite[:1]
+    order = list(dict.fromkeys(order))
+    if not order:
         raise RuntimeError("No Gemini Flash model is available to this key.")
-    return max(flash, key=version)
+    return order
 
 
 def google_error(r: requests.Response) -> str:
@@ -179,21 +186,41 @@ def google_error(r: requests.Response) -> str:
         return str(r.status_code)
 
 
-def gemini_json(key: str, model: str, prompt: str) -> dict:
-    for attempt in range(3):
-        r = requests.post(f"{API}/models/{model}:generateContent", headers={"x-goog-api-key": key}, timeout=120, json={
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.3, "maxOutputTokens": 4096, "responseMimeType": "application/json"},
-        })
-        if r.status_code == 429 and attempt < 2:
-            time.sleep(30 * (attempt + 1))  # free-tier per-minute limit
-            continue
-        if r.status_code >= 400:
-            raise RuntimeError(f"Gemini {google_error(r)}: {clean(r.text, 160)}")
-        parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
-        text = "".join(p.get("text", "") for p in parts).strip().removeprefix("```json").removesuffix("```").strip()
-        return json.loads(text)
-    raise RuntimeError("Gemini is busy; will try again next run.")
+BUSY = (429, 500, 502, 503, 504)
+WAITS = (10, 30)  # seconds before the 2nd and 3rd try on the same model
+
+
+def gemini_json(key: str, models: list[str], prompt: str) -> tuple[dict, str]:
+    """Ask the first model that isn't busy. Returns (reply, model used)."""
+    last = ""
+    for model in models:
+        for attempt in range(len(WAITS) + 1):
+            try:
+                r = requests.post(f"{API}/models/{model}:generateContent", headers={"x-goog-api-key": key}, timeout=120, json={
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.3, "maxOutputTokens": 4096, "responseMimeType": "application/json"},
+                })
+            except requests.RequestException as e:
+                last = f"{model}: {type(e).__name__}"
+                if attempt < len(WAITS):
+                    time.sleep(WAITS[attempt])
+                continue
+            if r.status_code in BUSY:
+                last = f"{model}: {google_error(r)}"
+                if attempt < len(WAITS):
+                    wait = r.headers.get("Retry-After", "")
+                    time.sleep(min(int(wait), 60) if wait.isdigit() else WAITS[attempt])
+                continue
+            if r.status_code == 404:  # model retired or not on this key: try the next one
+                last = f"{model}: not available"
+                break
+            if r.status_code >= 400:
+                raise RuntimeError(f"Gemini {google_error(r)}: {clean(r.text, 160)}")
+            parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
+            text = "".join(p.get("text", "") for p in parts).strip().removeprefix("```json").removesuffix("```").strip()
+            return json.loads(text), model
+        print(f"Gemini busy, moving on: {last}")
+    raise GeminiBusy(f"Gemini is busy right now ({last}). Still queued: it will try again on the next run.")
 
 
 PROMPT = """You are an expert UK CV writer helping a candidate apply for the job below.
@@ -228,13 +255,13 @@ PARTS
 
 # ---------------------------------------------------------------- one job
 
-def tailor_one(key: str, model: str, cv_bytes: bytes, job: dict) -> tuple[bytes, str]:
+def tailor_one(key: str, models: list[str], cv_bytes: bytes, job: dict) -> tuple[bytes, str, str]:
     doc = CvDoc(cv_bytes)
     if not doc.usable:
         raise RuntimeError("Couldn't find a statement, key skills or current-role bullets in your CV. Upload it as a .docx with Word headings.")
     parts = doc.parts()
     cv_text = doc.text()
-    out = gemini_json(key, model, PROMPT.format(
+    out, model = gemini_json(key, models, PROMPT.format(
         n_skills=len(parts["skills"]), n_bullets=len(parts["bullets"]), title=job["title"], company=job.get("company") or "",
         description=(job.get("description") or "(no description saved: tailor to the job title)")[:6000],
         cv=cv_text[:15000], parts=json.dumps(parts, ensure_ascii=False)))
@@ -264,7 +291,7 @@ def tailor_one(key: str, model: str, cv_bytes: bytes, job: dict) -> tuple[bytes,
     notes = clean(out.get("notes"), 400)
     if kept:
         notes += f" ({kept} line{'s' if kept > 1 else ''} kept as in your CV.)"
-    return buf.getvalue(), notes
+    return buf.getvalue(), notes, model
 
 
 def slug(s: str) -> str:
@@ -309,28 +336,38 @@ def main() -> None:
             return
 
         try:
-            model = pick_model(key)
+            models = pick_models(key)
         except Exception as e:  # noqa: BLE001 - show the reason on each waiting job, then fail the run
             for t in todo:
                 db.update("tailored_cvs", f"id=eq.{t['id']}", {"status": "error", "error": clean(str(e), 300), "updated_at": now_iso()})
             raise
-        print("Gemini model:", model, "· key type:", "AQ." if key.startswith("AQ.") else "AIza" if key.startswith("AIza") else "other")
-        done = 0
-        for t in todo:
+        print("Gemini models:", ", ".join(models), "· key type:", "AQ." if key.startswith("AQ.") else "AIza" if key.startswith("AIza") else "other")
+        done = waiting = 0
+        for i, t in enumerate(todo):
             job = (db.select("job_items", f"select=title,company,description&url=eq.{requests.utils.quote(t['job_url'], safe='')}&limit=1") or [{}])[0]
             job = {"title": job.get("title") or t.get("title") or "", "company": job.get("company") or t.get("company"), "description": job.get("description")}
             try:
-                data, notes = tailor_one(key, model, cv_bytes, job)
+                data, notes, model = tailor_one(key, models, cv_bytes, job)
                 name = f"{t['id']}-{slug(job['title'])}.docx"
                 db.storage_put("tailored", name, data, DOCX)
                 db.update("tailored_cvs", f"id=eq.{t['id']}", {"status": "done", "file_name": name, "notes": notes, "model": model, "error": None, "updated_at": now_iso()})
                 done += 1
+            except GeminiBusy as e:
+                # Not the job's fault: keep it queued (the next run picks it up) and stop asking for now.
+                rest = todo[i:]
+                waiting = len(rest)
+                for w in rest:
+                    db.update("tailored_cvs", f"id=eq.{w['id']}", {"status": "requested", "error": clean(str(e), 300), "updated_at": now_iso()})
+                run.warn(str(e))
+                break
             except Exception as e:  # noqa: BLE001 - record and carry on with the next one
                 run.warn(f"{job['title']}: {e}")
                 db.update("tailored_cvs", f"id=eq.{t['id']}", {"status": "error", "error": clean(str(e), 300), "updated_at": now_iso()})
             time.sleep(6)  # stay well under the free per-minute limit
         run.items = done
         run.summary = f"Tailored your CV for {done} of {len(todo)} role{'s' if len(todo) != 1 else ''}."
+        if waiting:
+            run.summary += f" Gemini was busy, so {waiting} will be tried again next run."
 
 
 if __name__ == "__main__":

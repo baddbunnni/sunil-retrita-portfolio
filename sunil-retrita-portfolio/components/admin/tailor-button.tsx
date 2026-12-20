@@ -47,7 +47,10 @@ export function TailorButton({ url, title, company, initial }: { url: string; ti
           {t.notes && <span className="muted">{t.notes}</span>}
         </>
       ) : t?.status === "requested" ? (
-        <span className="a-mark on applied" role="status">Tailoring your CV…</span>
+        <>
+          <span className="a-mark on applied" role="status">{t.error ? "Queued: Gemini was busy" : "Tailoring your CV…"}</span>
+          {t.error && <span className="muted">It tries again automatically within 2 hours.</span>}
+        </>
       ) : (
         <>
           <button type="button" className="a-mark" onClick={request} disabled={busy}>{busy ? "Asking…" : t?.status === "error" ? "Try tailoring again" : "✎ Tailor my CV"}</button>
