@@ -195,3 +195,9 @@ EUROPE = {
     "RS", "SE", "SI", "SK", "SM", "VA", "XK",
 }
 TRAVEL_ALERT_PRICE = 50
+
+# --- CV tailor (Gemini API free tier; GEMINI_API_KEY from aistudio.google.com as a GitHub secret) ---
+GEMINI_MODEL = ""            # leave empty to use the newest free Flash model; or set e.g. "gemini-flash-latest"
+TAILOR_AUTO_SCORE = 85       # also tailor new matches scoring at least this, without being asked
+TAILOR_AUTO_PER_DAY = 2
+TAILOR_MAX_PER_RUN = 6       # requests from the Jobs page are done first

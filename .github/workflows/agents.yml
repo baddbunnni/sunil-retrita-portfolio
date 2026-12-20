@@ -7,6 +7,7 @@
 #   NTFY_TOPIC                                optional, phone alerts via the free ntfy app
 #   ADZUNA_APP_ID, ADZUNA_APP_KEY             optional, more UK job listings
 #   REED_API_KEY                              optional, free, Reed jobs around Birmingham
+#   GEMINI_API_KEY                            optional, free (aistudio.google.com), for tailored CVs
 #   TRAVELPAYOUTS_TOKEN                       optional, free, for the travel agent
 name: Dashboard agents
 
@@ -20,12 +21,13 @@ on:
     - cron: "50 5 * * *"     # event scout
     - cron: "15 8 * * 1"     # GitHub coach
     - cron: "10 7,19 * * *"  # travel agent
+    - cron: "20 */2 * * *"   # CV tailor: picks up requests from the Jobs page
   workflow_dispatch:
     inputs:
       agent:
         description: Which agent to run
         type: choice
-        options: [all, sneakers, news, trends, jobs, events, github_coach, travel, chief_of_staff]
+        options: [all, sneakers, news, trends, jobs, events, github_coach, travel, tailor, chief_of_staff]
         default: all
 
 permissions:
@@ -54,7 +56,8 @@ jobs:
             "50 5 * * *") list="events" ;;
             "15 8 * * 1") list="github_coach" ;;
             "10 7,19 * * *") list="travel" ;;
-            *) if [ "$CHOICE" = "all" ]; then list="sneakers news trends jobs events github_coach travel chief_of_staff"; else list="$CHOICE"; fi ;;
+            "20 */2 * * *") list="tailor" ;;
+            *) if [ "$CHOICE" = "all" ]; then list="sneakers news trends jobs events github_coach travel tailor chief_of_staff"; else list="$CHOICE"; fi ;;
           esac
           echo "list=$list" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
@@ -77,12 +80,13 @@ jobs:
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           REED_API_KEY: ${{ secrets.REED_API_KEY }}
           TRAVELPAYOUTS_TOKEN: ${{ secrets.TRAVELPAYOUTS_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           LIST: ${{ steps.pick.outputs.list }}
         run: |
           status=0
           for a in $LIST; do
-            case "$a" in sneakers|news|trends|jobs|events|github_coach|travel|chief_of_staff) ;; *) echo "unknown agent $a"; exit 1 ;; esac
+            case "$a" in sneakers|news|trends|jobs|events|github_coach|travel|tailor|chief_of_staff) ;; *) echo "unknown agent $a"; exit 1 ;; esac
             echo "::group::$a"
             python "$a.py" || status=1
             echo "::endgroup::"

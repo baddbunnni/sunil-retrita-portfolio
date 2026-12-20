@@ -23,7 +23,7 @@ def z(dt: datetime) -> str:
 LONDON = ZoneInfo("Europe/London")
 AGENTS = {"sneakers": ("Sneaker drops", 7), "news": ("AI news scout", 9), "trends": ("AI trend scout", 24 * 8), "jobs": ("Job scout", 26),
           "events": ("Event scout", 26), "github": ("GitHub coach", 24 * 8),
-          "travel": ("Travel agent", 14)}
+          "travel": ("Travel agent", 14), "tailor": ("CV tailor", 5)}
 
 
 def main() -> None:

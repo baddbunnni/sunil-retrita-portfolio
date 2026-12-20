@@ -12,6 +12,7 @@ Small Python scripts that fill the private dashboard at `/admin`. They run on Gi
 | Event scout | `events.py` | daily 05:50 | Devpost, MLH, a list of Meetup group pages (edit `MEETUP_GROUPS` in config.py) |
 | GitHub coach | `github_coach.py` | Mondays 08:15 | GitHub REST API, public data only |
 | Travel agent | `travel.py` | daily 07:10 and 19:10 | Travelpayouts (Aviasales) Data API, free partner token |
+| CV tailor | `tailor.py` | every 2 hours (only calls Gemini when there's a CV to tailor) | Gemini API free tier (optional free key) |
 | Chief of Staff | `chief_of_staff.py` | daily 07:00 | the other agents' results |
 
 Brands, sizes, feeds and keywords are in `config.py`.
@@ -42,3 +43,15 @@ cd agents
 pip install -r requirements.txt
 SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... python news.py
 ```
+
+## Tailored CVs (optional)
+
+1. Run `migrations/007_tailored_cvs.sql`.
+2. Get a free API key at aistudio.google.com (Get API key) and add it as the GitHub secret `GEMINI_API_KEY`.
+3. Upload your CV as a Word (.docx) file in Settings, with Word headings for each section.
+4. On the Jobs page press "Tailor my CV" on a role. Within about two hours (or straight away with Refresh)
+   a Word copy is ready to download. Only the statement, key skills and current-role bullets change.
+
+Privacy: the tailor sends your CV from the first heading on, with email, phone, postcode and links removed.
+On Gemini's free tier Google may use what's sent to improve its products.
+

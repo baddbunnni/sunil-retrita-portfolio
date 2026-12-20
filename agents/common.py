@@ -95,6 +95,16 @@ class DB:
             raise RuntimeError(f"Storage download failed: {r.status_code}")
         return r.content
 
+    def storage_put(self, bucket: str, name: str, data: bytes, content_type: str) -> None:
+        r = requests.post(f"{self.root}/storage/v1/object/{bucket}/{name}", data=data, timeout=60,
+                          headers={**self.h, "Content-Type": content_type, "x-upsert": "true"})
+        if r.status_code >= 400:
+            raise RuntimeError(f"Storage upload failed: {r.status_code} {r.text[:200]}")
+
+    def storage_delete(self, bucket: str, names: list[str]) -> None:
+        if names:
+            requests.delete(f"{self.root}/storage/v1/object/{bucket}", headers=self.h, json={"prefixes": names}, timeout=30)
+
     def delete(self, table: str, query: str) -> None:
         self._req("DELETE", f"{table}?{query}", headers={"Prefer": "return=minimal"})
 
