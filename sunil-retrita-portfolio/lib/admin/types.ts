@@ -1,7 +1,7 @@
 export type Run = { id: number; agent: string; status: "running" | "done" | "error"; started_at: string; finished_at: string | null; summary: string | null; items_found: number; error: string | null };
 export type Priority = { id: number; for_date: string; rank: number; title: string; detail: string | null; source: string | null; link: string | null };
 export type Retailer = { name: string; url?: string; method?: string };
-export type Drop = { id: number; name: string; brand: string; collab: boolean; favourite: boolean; release_date: string; release_time: string | null; price: string | null; method: string; retailers: Retailer[]; sizes: Record<string, boolean> | null; image_url: string | null; source: string | null; url: string | null };
+export type Drop = { id: number; source_key?: string; name: string; brand: string; collab: boolean; favourite: boolean; release_date: string; release_time: string | null; price: string | null; method: string; retailers: Retailer[]; sizes: Record<string, boolean> | null; image_url: string | null; source: string | null; url: string | null };
 export type News = { id: number; url: string; title: string; source: string | null; summary: string | null; published_at: string | null; tags: string[]; score: number };
 export type Trend = { id: number; week: string; topic: string; score: number; change_pct: number | null; series: number[]; notes: string | null };
 export type Job = { id: number; url: string; title: string; company: string | null; location: string | null; salary: string | null; posted_at: string | null; score: number; reasons: string[]; tags: string[]; source: string | null };
@@ -9,4 +9,5 @@ export type EventItem = { id: number; url: string; title: string; kind: "hackath
 export type GithubTip = { id: number; week: string; rank: number; repo: string | null; tip: string; detail: string | null; kind: "activity" | "profile" | "portfolio" | "tidy"; link: string | null };
 export type GithubStats = { week: string; repos: number; commits_7d: number; active_days_7d: number; stars: number; followers: number };
 export type TravelDeal = { id: number; deal_key: string; origin: string; destination: string; city: string | null; country: string | null; depart_at: string; return_at: string | null; nights: number | null; price: number; airline: string | null; transfers: number; link: string | null; seen_at: string };
-export type TravelPrefs = { max_price: number; date_from: string | null; date_to: string | null; destinations: string[]; min_nights: number; max_nights: number; direct_only: boolean; updated_at: string | null };
+export type TravelPrefs = { max_price: number; date_from: string | null; date_to: string | null; destinations: string[]; min_nights: number; max_nights: number; direct_only: boolean; favourites?: string[]; updated_at: string | null };
+export type TravelPrice = { destination: string; day: string; city: string | null; country: string | null; price: number };
