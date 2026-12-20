@@ -150,10 +150,13 @@ def honest(new: str, cv_text: str) -> bool:
 def pick_model(key: str) -> str:
     if config.GEMINI_MODEL:
         return config.GEMINI_MODEL
+    # The key goes in the x-goog-api-key header, never ?key= or a Bearer token: new AI Studio keys
+    # (starting "AQ.") only work this way.
     r = requests.get(f"{API}/models", headers={"x-goog-api-key": key}, params={"pageSize": 200}, timeout=30)
     if r.status_code in (400, 401, 403):
-        raise RuntimeError("Gemini rejected the key. Check the GEMINI_API_KEY secret.")
-    r.raise_for_status()
+        raise RuntimeError(f"Gemini rejected the key ({google_error(r)}). Check the GEMINI_API_KEY secret was pasted whole, with no quotes or spaces.")
+    if r.status_code >= 400:
+        return "gemini-flash-latest"
     names = [m["name"].split("/")[-1] for m in r.json().get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])]
     if "gemini-flash-latest" in names:
         return "gemini-flash-latest"
@@ -167,6 +170,15 @@ def pick_model(key: str) -> str:
     return max(flash, key=version)
 
 
+def google_error(r: requests.Response) -> str:
+    try:
+        err = r.json().get("error", {})
+        reason = next((d.get("reason") for d in err.get("details", []) if d.get("reason")), "")
+        return f"{r.status_code} {err.get('status', '')} {reason}".strip()
+    except ValueError:
+        return str(r.status_code)
+
+
 def gemini_json(key: str, model: str, prompt: str) -> dict:
     for attempt in range(3):
         r = requests.post(f"{API}/models/{model}:generateContent", headers={"x-goog-api-key": key}, timeout=120, json={
@@ -177,7 +189,7 @@ def gemini_json(key: str, model: str, prompt: str) -> dict:
             time.sleep(30 * (attempt + 1))  # free-tier per-minute limit
             continue
         if r.status_code >= 400:
-            raise RuntimeError(f"Gemini {r.status_code}: {r.text[:200]}")
+            raise RuntimeError(f"Gemini {google_error(r)}: {clean(r.text, 160)}")
         parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts") or [])
         text = "".join(p.get("text", "") for p in parts).strip().removeprefix("```json").removesuffix("```").strip()
         return json.loads(text)
@@ -262,7 +274,7 @@ def slug(s: str) -> str:
 def main() -> None:
     db = DB()
     with agent_run(db, "tailor") as run:
-        key = os.environ.get("GEMINI_API_KEY", "").strip()
+        key = os.environ.get("GEMINI_API_KEY", "").strip().strip("'\"").strip()
         try:
             asked = db.select("tailored_cvs", "select=id,job_url,title,company&status=eq.requested&order=requested_at&limit=20")
         except RuntimeError:
@@ -296,7 +308,13 @@ def main() -> None:
             run.summary = "No CVs to tailor right now."
             return
 
-        model = pick_model(key)
+        try:
+            model = pick_model(key)
+        except Exception as e:  # noqa: BLE001 - show the reason on each waiting job, then fail the run
+            for t in todo:
+                db.update("tailored_cvs", f"id=eq.{t['id']}", {"status": "error", "error": clean(str(e), 300), "updated_at": now_iso()})
+            raise
+        print("Gemini model:", model, "· key type:", "AQ." if key.startswith("AQ.") else "AIza" if key.startswith("AIza") else "other")
         done = 0
         for t in todo:
             job = (db.select("job_items", f"select=title,company,description&url=eq.{requests.utils.quote(t['job_url'], safe='')}&limit=1") or [{}])[0]
