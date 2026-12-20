@@ -341,6 +341,11 @@ def main() -> None:
     with agent_run(db, "jobs") as run:
         _, cv_skills = load_cv(db)
         dislikes = learn_dislikes(db)
+        try:  # the CV tailor reads job descriptions (column added by migration 007)
+            db.select("job_items", "select=description&limit=1")
+            keep_text = True
+        except RuntimeError:
+            keep_text = False
         # Direct company and UK sources first, so their links win when a job board repeats a role.
         sources = [company_boards, reed, adzuna, remotive, jobicy, himalayas, remoteok, arbeitnow]
         found, counts = [], {}
@@ -369,6 +374,8 @@ def main() -> None:
                 continue
             tags = [region(j["location"] or "")] + ([lv] if (lv := level(title)) else [])
             rows[j["url"]] = {**j, "title": title, "score": s, "reasons": reasons, "tags": tags}
+            if keep_text:
+                rows[j["url"]]["description"] = text[:6000]
         if rows:
             db.upsert("job_items", list(rows.values()), "url")
         # Roles that no longer make the cut (stricter scoring, or you hid similar ones) leave the list.

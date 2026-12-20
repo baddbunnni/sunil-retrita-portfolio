@@ -6,11 +6,12 @@ import { safeUrl } from "@/lib/admin/url";
 import { StatusButtons } from "@/components/admin/status-buttons";
 import type { Mark } from "@/lib/admin/status";
 import type { Job } from "@/lib/admin/types";
+import { TailorButton, type Tailored } from "@/components/admin/tailor-button";
 
 type View = "new" | "saved" | "applied" | "hidden";
 const REGIONS = ["Birmingham", "Remote", "London", "UK"];
 
-export function JobsBoard({ jobs, initial }: { jobs: Job[]; initial: Record<string, Mark> }) {
+export function JobsBoard({ jobs, initial, tailored = {} }: { jobs: Job[]; initial: Record<string, Mark>; tailored?: Record<string, Tailored> }) {
   const [marks, setMarks] = useState(initial);
   const [view, setView] = useState<View>("new");
   const [where, setWhere] = useState("");
@@ -68,6 +69,7 @@ export function JobsBoard({ jobs, initial }: { jobs: Job[]; initial: Record<stri
                 </div>
                 <StatusButtons kind="job" itemKey={j.url} title={j.title} company={j.company} status={marks[j.url] ?? null}
                   onChange={(s) => setMarks((m) => { const n = { ...m }; if (s) n[j.url] = s; else delete n[j.url]; return n; })} />
+                {marks[j.url] !== "hidden" && <TailorButton url={j.url} title={j.title} company={j.company} initial={tailored[j.url]} />}
               </div>
               {safeUrl(j.url) && <a className="a-btn" href={safeUrl(j.url)} target="_blank" rel="noopener noreferrer">View</a>}
             </article>

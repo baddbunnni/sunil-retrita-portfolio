@@ -177,6 +177,8 @@
 .adm .a-mark.applied.on { border-color: var(--up); color: var(--up); background: rgba(121,224,181,.1); }
 .adm .a-mark.hidden.on { border-color: #ff6b81; color: #ff6b81; }
 .adm .a-mark:disabled { opacity: .6; cursor: wait; }
+.adm .a-tailor { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: .86rem; }
+.adm .a-tailor .a-btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .adm .a-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 4px 0 16px; }
 .adm .a-filters select, .adm .a-filters .a-seg { min-height: 36px; border-radius: 10px; border: 1px solid var(--line-strong); background: #0a0e17; color: var(--text); padding: 0 10px; font-size: 14px; }
 .adm .a-seg { display: inline-flex; padding: 3px !important; gap: 2px; }
