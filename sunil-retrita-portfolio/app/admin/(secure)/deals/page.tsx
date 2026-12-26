@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAdmin } from "@/lib/supabase/server";
-import { bapeStock } from "@/lib/admin/deals";
+import { BRANDS, findItems, type Brand } from "@/lib/admin/deals";
+import { DealsBoard } from "@/components/admin/deals-board";
 import { ShopCheck } from "@/components/admin/shop-check";
 
 export const dynamic = "force-dynamic";
@@ -29,49 +31,41 @@ const SALES: { brand: string; links: [string, string][] }[] = [
       ["Flannels, all BAPE", "https://www.flannels.com/a-bathing-ape"],
       ["BAPE UK", "https://uk.bape.com/collections/gender-men"]
     ]
+  },
+  {
+    brand: "Alexander McQueen",
+    links: [["Flannels sale", "https://www.flannels.com/outlet-brands/alexander-mcqueen"]]
+  },
+  {
+    brand: "Heron Preston",
+    links: [["Flannels clearance", "https://www.flannels.com/men/mens-clearance-brands/heron-preston"]]
+  },
+  {
+    brand: "Balenciaga",
+    links: [["Flannels sale", "https://www.flannels.com/outlet-brands/balenciaga"]]
   }
 ];
 
-const gbp = (n: number) => `£${Number.isInteger(n) ? n : n.toFixed(2)}`;
-
-async function BapeStock() {
-  const found = await bapeStock();
-  if (!found) return <div className="a-panel a-empty">The live search didn&apos;t answer just now. Reload in a minute, or open BAPE UK above.</div>;
-  const { items, partial } = found;
-  const reduced = items.filter((d) => d.off > 0).length;
-  if (!items.length) return <div className="a-panel a-empty">No clothing came back from BAPE UK{partial ? ", but part of the search failed. Reload to try again" : ""}.</div>;
+async function Live({ brand }: { brand: Brand | null }) {
+  const found = await findItems(brand);
+  if (!found) return <div className="a-panel a-empty">The live search didn&apos;t answer just now. Reload in a minute, or use the sale pages above.</div>;
   return (
     <>
-      <p className="muted" role="status" style={{ fontSize: ".9rem", marginTop: 0 }}>
-        {reduced ? `${reduced} of these ${items.length} items ${reduced === 1 ? "is" : "are"} reduced, shown first.` : `None of these ${items.length} items are reduced today, so these are full prices, cheapest first.`}
-        {partial && " Part of the search failed, so some items are missing."}
-      </p>
-      <div className="a-deals">
-        {items.map((d) => (
-          <article key={d.id} className="a-panel a-deal">
-            <div className="pic">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {d.image ? <img src={d.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span>No picture</span>}
-              {d.off > 0 && <span className="a-tag">{d.off}% off</span>}
-            </div>
-            <h4>{d.title}</h4>
-            <div className="cost"><b>{gbp(d.price)}</b>{d.was && <s aria-label={`was ${gbp(d.was)}`}>{gbp(d.was)}</s>}</div>
-            {d.sizes.length > 0 && <div className="muted">In stock in {d.sizes.join(", ")}; other sizes may be too</div>}
-            <a className="a-btn" href={d.url} target="_blank" rel="noopener noreferrer">View at BAPE UK</a>
-          </article>
-        ))}
-      </div>
+      {found.partial && <p className="a-err" role="status">Part of the search failed, so some items are missing. Reload to try again.</p>}
+      <DealsBoard items={found.items} />
     </>
   );
 }
 
-export default async function DealsPage() {
+export default async function DealsPage({ searchParams }: { searchParams: Promise<{ brand?: string | string[] }> }) {
   const { user } = await getAdmin();
   if (!user) redirect("/admin/login");
+  const pick = (await searchParams).brand;
+  const brand = BRANDS.find((b) => b.id === pick) ?? null;
   return (
     <>
       <h1 className="a-title">Clothing deals</h1>
-      <p className="a-sub">Off-White, Palm Angels and BAPE from the brands themselves and established shops only. No eBay and no resale sites.</p>
+      <p className="a-sub">Your brands, from their own shops and established designer retailers only. No eBay and no resale sites.</p>
       <div className="a-shops">
         {SALES.map((s) => (
           <section key={s.brand} className="a-panel">
@@ -88,9 +82,18 @@ export default async function DealsPage() {
         </section>
       </div>
       <ShopCheck />
-      <h3 style={{ margin: "26px 0 6px" }}>In stock at BAPE UK right now</h3>
-      <Suspense fallback={<div className="a-panel a-empty" role="status">Searching BAPE UK…</div>}>
-        <BapeStock />
+      <h3 id="live" style={{ margin: "26px 0 6px" }}>Live from trusted shops</h3>
+      <p className="muted" style={{ fontSize: ".88rem", marginTop: 0 }}>
+        Searched when you open this page, at Browns, TheDoubleF, Nugnes 1920, Antonioli, Kith and Feature, plus BAPE UK for BAPE. Sneakers are searched in EU 42 and 42.5. Pick a brand to see more of it.
+      </p>
+      <nav className="a-brands" aria-label="Brand">
+        <Link className="a-btn" href="/admin/deals#live" prefetch={false} aria-current={brand ? undefined : "page"}>All brands</Link>
+        {BRANDS.map((b) => (
+          <Link key={b.id} className="a-btn" href={`/admin/deals?brand=${b.id}#live`} prefetch={false} aria-current={brand?.id === b.id ? "page" : undefined}>{b.name}</Link>
+        ))}
+      </nav>
+      <Suspense key={brand?.id ?? "all"} fallback={<div className="a-panel a-empty" role="status">Searching the shops…</div>}>
+        <Live brand={brand} />
       </Suspense>
     </>
   );

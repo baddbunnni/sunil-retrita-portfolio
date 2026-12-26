@@ -18,8 +18,8 @@ Small Python scripts that fill the private dashboard at `/admin`. They run on Gi
 Brands, sizes, feeds and keywords are in `config.py`.
 
 Clothing deals (`/admin/deals`) isn't a scheduled agent. It links to trusted shops' sale pages, checks whether
-a pasted link belongs to a trusted shop (`lib/admin/shops.ts`), and searches BAPE UK live when opened
-(`lib/admin/deals.ts`). Flannels' terms don't allow copying its pages, and the Shopify catalog behind the BAPE
+a pasted link belongs to a trusted shop (`lib/admin/shops.ts`), and searches a few trusted
+shops live when opened (`lib/admin/deals.ts`, `LIVE_SHOPS` in `shops.ts`). Flannels' terms don't allow copying its pages, and the Shopify catalog behind the live
 search doesn't allow scheduled collection or stored prices.
 
 ## One-time setup
