@@ -113,9 +113,9 @@ async function send(body: string) {
   });
 }
 
-type Query = { brand: Brand; words: string; shoes?: boolean };
+type Query = { brand: Brand; words: string; shoes?: boolean; pages: number };
 
-async function search({ brand, words, shoes }: Query): Promise<Item[]> {
+async function searchPage({ brand, words, shoes }: Query, cursor?: string): Promise<{ items: Item[]; next?: string }> {
   const shops = brand.id === "bape" ? ["uk.bape.com"] : LIVE_SHOPS.map((s) => s.domain).filter((d) => d !== "uk.bape.com");
   const request = JSON.stringify({
     jsonrpc: "2.0", id: 1, method: "tools/call",
@@ -130,7 +130,7 @@ async function search({ brand, words, shoes }: Query): Promise<Item[]> {
             available: true, condition: ["new"], ships_to: { country: "GB" }, shops,
             ...(shoes ? { attributes: [{ name: "Size", values: SHOE_SIZES }] } : {})
           },
-          pagination: { limit: 10 } // the most allowed without an account
+          pagination: { limit: 10, ...(cursor ? { cursor } : {}) } // 10 is the most allowed without an account
         }
       }
     }
@@ -144,36 +144,69 @@ async function search({ brand, words, shoes }: Query): Promise<Item[]> {
     }
   }
   if (!res.ok) throw new Error(`catalog ${res.status}`);
-  const body = (await res.json()) as { error?: unknown; result?: { isError?: boolean; structuredContent?: { products?: Product[] } } };
-  const products = body.result?.structuredContent?.products;
+  const body = (await res.json()) as { error?: unknown; result?: { isError?: boolean; structuredContent?: { products?: Product[]; pagination?: { has_next_page?: boolean; cursor?: string } } } };
+  const page = body.result?.structuredContent;
+  const products = page?.products;
   if (body.error || body.result?.isError || !Array.isArray(products)) throw new Error("catalog returned an error");
-  return products.map((p) => toItem(p, brand)).filter((d): d is Item => d !== null && (!shoes || d.shoes));
+  return {
+    items: products.map((p) => toItem(p, brand)).filter((d): d is Item => d !== null && (!shoes || d.shoes)),
+    next: page?.pagination?.has_next_page ? page.pagination.cursor : undefined
+  };
+}
+
+async function search(q: Query): Promise<Item[]> {
+  const items: Item[] = [];
+  let cursor: string | undefined;
+  for (let n = 0; n < q.pages; n++) {
+    const got = await searchPage(q, cursor);
+    items.push(...got.items);
+    cursor = got.next;
+    if (!cursor) break;
+  }
+  return items;
 }
 
 // Kept in memory for under 10 minutes, the longest the catalog lets prices be reused.
 const recent = new Map<string, { at: number; items: Item[] }>();
 
-const CLOTHES = ["hoodie", "t-shirt", "jacket", "sweatshirt", "trousers shorts"];
+// Searched in this order, a few at a time: the page starts with the first batch and
+// "Find more" runs the next. Each search only returns 10 items, so variety comes from the words.
+const WORDS: { words: string; shoes?: boolean }[] = [
+  { words: "sale hoodie t-shirt" }, { words: "sneakers", shoes: true },
+  { words: "sale jacket" }, { words: "t-shirt" },
+  { words: "hoodie" }, { words: "sale trainers", shoes: true },
+  { words: "sweatshirt" }, { words: "trousers" },
+  { words: "shirt" }, { words: "jacket coat" },
+  { words: "shorts" }, { words: "jumper knitwear" },
+  { words: "jeans denim" }, { words: "track pants joggers" }
+];
+const BAPE_WORDS = WORDS.filter((w) => !w.shoes).map((w) => ({ words: w.words.replace("sale ", "") }));
 
-/**
- * One brand in depth, or a quick look across all of them. Biggest discount first.
- * Null when every search failed, so the page never calls an outage "nothing in stock".
- */
-export async function findItems(brand: Brand | null): Promise<{ items: Item[]; partial: boolean } | null> {
-  const queries: Query[] = brand
-    ? [...CLOTHES.map((words) => ({ brand, words })), ...(brand.id === "bape" ? [] : [{ brand, words: "sale" }, { brand, words: "sneakers", shoes: true }, { brand, words: "sale trainers", shoes: true }])]
-    : BRANDS.flatMap((b): Query[] => b.id === "bape" ? [{ brand: b, words: "hoodie" }] : [{ brand: b, words: "sale hoodie t-shirt" }, { brand: b, words: "sale jacket" }, { brand: b, words: "sneakers", shoes: true }]);
-  const key = brand?.id ?? "all";
+function batchOf(brand: Brand | null, batch: number): Query[] {
+  const size = brand ? 4 : 3;
+  const pages = brand ? 2 : 1;
+  return (brand ? [brand] : BRANDS).flatMap((b) =>
+    (b.id === "bape" ? BAPE_WORDS : WORDS).slice(batch * size, (batch + 1) * size).map((w) => ({ brand: b, pages, ...w })));
+}
+
+export type Found = { items: Item[]; partial: boolean; more: boolean };
+
+/** One batch of searches. Null when every search failed, so the page never calls an outage "nothing in stock". */
+export async function findItems(brand: Brand | null, batch = 0): Promise<Found | null> {
+  const queries = batchOf(brand, batch);
+  const more = batchOf(brand, batch + 1).length > 0;
+  if (!queries.length) return { items: [], partial: false, more: false };
+  const key = `${brand?.id ?? "all"}:${batch}`;
   const hit = recent.get(key);
-  if (hit && Date.now() - hit.at < 9 * 60e3) return { items: hit.items, partial: false };
+  if (hit && Date.now() - hit.at < 9 * 60e3) return { items: hit.items, partial: false, more };
   const got = await Promise.allSettled(queries.map(search));
   const ok = got.filter((r) => r.status === "fulfilled");
   got.forEach((r, i) => {
     if (r.status === "rejected") console.error("deals search:", queries[i].brand.name, queries[i].words, String(r.reason));
   });
   if (!ok.length) return null;
-  const items = [...new Map(ok.flatMap((r) => r.value).map((d) => [d.id, d])).values()].sort((a, b) => b.off - a.off || a.price - b.price);
+  const items = [...new Map(ok.flatMap((r) => r.value).map((d) => [d.id, d])).values()];
   const partial = ok.length < got.length;
   if (!partial) recent.set(key, { at: Date.now(), items });
-  return { items, partial };
+  return { items, partial, more };
 }
