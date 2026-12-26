@@ -21,6 +21,7 @@ export const NAV = [
   { href: "/admin/events", label: "Events", icon: "calendar" },
   { href: "/admin/github", label: "GitHub coach", icon: "code" },
   { href: "/admin/travel", label: "Travel deals", icon: "plane" },
+  { href: "/admin/deals", label: "Clothing deals", icon: "tag" },
   { href: "/admin/settings", label: "Settings", icon: "cog" }
 ] as const;
 
