@@ -49,12 +49,7 @@ const SALES: { brand: string; links: [string, string][] }[] = [
 async function Live({ brand }: { brand: Brand | null }) {
   const found = await findItems(brand);
   if (!found) return <div className="a-panel a-empty">The live search didn&apos;t answer just now. Reload in a minute, or use the sale pages above.</div>;
-  return (
-    <>
-      {found.partial && <p className="a-err" role="status">Part of the search failed, so some items are missing. Reload to try again.</p>}
-      <DealsBoard items={found.items} />
-    </>
-  );
+  return <DealsBoard brand={brand?.id ?? null} first={found} />;
 }
 
 export default async function DealsPage({ searchParams }: { searchParams: Promise<{ brand?: string | string[] }> }) {

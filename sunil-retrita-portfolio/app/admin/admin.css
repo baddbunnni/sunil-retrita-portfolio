@@ -199,6 +199,7 @@
 .adm .a-shops h3 { margin: 0; font-size: 1.02rem; }
 .adm .a-shops p { margin: 4px 0 0; font-size: .86rem; }
 .adm .a-shops .links { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.adm .a-more-deals { margin: 18px 0 8px; text-align: center; }
 .adm .a-brands { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
 .adm .a-brands .a-btn { min-height: 38px; padding: 0 14px; font-size: .86rem; }
 .adm .a-brands .a-btn[aria-current] { background: var(--accent-soft); border-color: var(--accent); }
