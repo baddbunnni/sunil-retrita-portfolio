@@ -25,6 +25,10 @@ from common import DB, agent_run, clean, http_get, notify
 LONDON = ZoneInfo("Europe/London")
 MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 DATE_RE = re.compile(r"release date[s]?\s*[:\-]?\s*(?:\w+day,?\s*)?([A-Z][a-z]{2,8})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?", re.I)
+# Raffle-only releases often have no "Release Date:" line, just when the draw closes:
+# "EQL raffle ends on December 20th", "open from Monday, December 7th through Sunday, December 20th".
+DRAW_END_RE = re.compile(r"(?:raffle|draw|entries)[^.]{0,60}?\b(?:ends?|closes?|through|until)\s+(?:on\s+)?(?:\w+day,?\s*)?"
+                         r"([A-Z][a-z]{2,8})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?", re.I)
 PRICE_RE = re.compile(r"(?:price|retail)\s*[:\-]?\s*([$£€]\s?\d{2,4}(?:\.\d{2})?)", re.I)
 NIKE_METHOD = {"DAN": "draw", "LEO": "fcfs", "FLOW": "fcfs", "FIFO": "fcfs", "LINE": "fcfs"}
 
@@ -34,7 +38,7 @@ def today() -> date:
 
 
 def brand_of(name: str) -> tuple[str, bool, bool]:
-    n = name.lower()
+    n = f" {name.lower()} "
     brand = next((b for b, kws in config.BRANDS if any(k in n for k in kws)), "Other")
     collab = " x " in f" {n} " and any(p in n for p in config.COLLAB_PARTNERS)
     fav = brand in config.FAVOURITE_BRANDS or collab
@@ -386,18 +390,28 @@ def from_zellerfeld(run) -> list[dict] | None:
 def from_feeds(run) -> list[dict]:
     out = []
     for source, url in config.SNEAKER_FEEDS:
-        try:
-            feed = feedparser.parse(http_get(url).content)
-        except Exception as e:  # noqa: BLE001
-            run.warn(f"{source}: {e}")
-            continue
-        for e in feed.entries[:50]:
+        entries = []
+        for page in range(1, config.SNEAKER_FEED_PAGES.get(source, 1) + 1):
+            try:
+                feed = feedparser.parse(http_get(url if page == 1 else f"{url}?paged={page}").content)
+            except Exception as e:  # noqa: BLE001
+                if page == 1:
+                    run.warn(f"{source}: {e}")
+                break
+            if not feed.entries:
+                break
+            entries += feed.entries
+        for e in entries[:60]:
             link = e.get("link", "")
             if not link.startswith("https://"):
                 continue
             body = " ".join(c.get("value", "") for c in e.get("content", [])) or e.get("summary", "")
             text = clean(body, 20000)
             m = DATE_RE.search(text)
+            draw_only = False
+            if not m:
+                m = DRAW_END_RE.search(text)  # a draw with no release date: list it on the day entries close
+                draw_only = bool(m)
             if not m:
                 continue
             t = e.get("published_parsed")
@@ -410,7 +424,9 @@ def from_feeds(run) -> list[dict]:
             brand, collab, fav = brand_of(title)
             pm = PRICE_RE.search(text)
             low = text.lower()
-            method = "raffle" if ("raffle" in low or "draw" in low) else "unknown"
+            method = "raffle" if (draw_only or "raffle" in low or "draw" in low) else "unknown"
+            if draw_only:
+                title += " (draw closes)"
             img = first_img(body)
             for media in (e.get("media_content") or []) + (e.get("media_thumbnail") or []):
                 if img:

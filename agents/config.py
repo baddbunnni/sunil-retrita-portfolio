@@ -5,7 +5,7 @@ SIZES_EU = ["42", "42.5"]
 
 # Brand detected from a shoe's name. Order matters: the first match wins.
 BRANDS = [
-    ("Off-White", ["off-white", "off white", "virgil abloh"]),
+    ("Off-White", ["off-white", "off white", "virgil abloh", "v.a.a", " vaa "]),  # VAA = Virgil Abloh Archive
     ("BAPE", ["bape", "a bathing ape", "bapesta", "bape sta"]),
     ("Zellerfeld", ["zellerfeld"]),
     ("Jordan", ["jordan", "air jordan", "aj1", "aj4", "aj11"]),
@@ -13,12 +13,15 @@ BRANDS = [
 ]
 FAVOURITE_BRANDS = {"Nike", "Jordan", "Zellerfeld", "Off-White", "BAPE"}
 # A shoe also counts as a favourite when it is a collab with one of these.
-COLLAB_PARTNERS = ["nike", "off-white", "off white", "virgil abloh", "bape", "a bathing ape"]
+COLLAB_PARTNERS = ["nike", "off-white", "off white", "virgil abloh", "v.a.a", " vaa ", "bape", "a bathing ape"]
 
 SNEAKER_FEEDS = [
     ("Sneaker News", "https://sneakernews.com/feed/"),
     ("Hypebeast", "https://hypebeast.com/footwear/feed"),
 ]
+# Sneaker News' feed holds only its last 7 posts, fewer than it publishes between runs on a busy day,
+# so read a few more pages (?paged=2...; robots.txt allows it).
+SNEAKER_FEED_PAGES = {"Sneaker News": 4}
 # Zellerfeld's homepage lists its open raffles and drop countdowns.
 ZELLERFELD_URL = "https://www.zellerfeld.com/"
 ZELLERFELD_HOURS_UTC = {6, 18}  # scheduled runs that check Zellerfeld (the sneaker agent runs at :15 every 3 hours)
